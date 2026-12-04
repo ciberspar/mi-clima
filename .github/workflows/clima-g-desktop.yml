@@ -67,6 +67,7 @@ jobs:
           sudo apt-get install -y \
             libgl1 \
             libegl1 \
+            libva-drm2 \
             libdbus-1-3 \
             libxcb-cursor0 \
             libxkbcommon-x11-0 \
@@ -157,6 +158,7 @@ jobs:
                 python3-pyqt6 \
                 python3-pyqt6.qtwebengine \
                 python3-pyqt6.qtspeech \
+                libva-drm2 \
                 python3-requests \
                 python3-dbus-next \
                 python3-pip \

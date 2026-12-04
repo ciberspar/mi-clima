@@ -187,6 +187,7 @@ def package_deb(application, artifact_name):
             "Priority: optional\n"
             "Depends: libc6, libasound2 | libasound2t64, libdbus-1-3, "
             "libdrm2, libegl1, libfontconfig1, libfreetype6, libgbm1, "
+            "libva-drm2, "
             "libgl1, libglib2.0-0 | libglib2.0-0t64, libnspr4, libnss3, "
             "libudev1, libx11-6, libx11-xcb1, libxcb1, libxcb-cursor0, "
             "libxcb-dri3-0, libxcb-icccm4, libxcb-image0, "
@@ -274,6 +275,7 @@ def package_rpm(application, artifact_name):
             "libXtst",
             "libdrm",
             "libgbm",
+            "libva",
             "libxcb",
             "libxkbcommon",
             "libxkbcommon-x11",
