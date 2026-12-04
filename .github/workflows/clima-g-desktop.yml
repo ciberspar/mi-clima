@@ -156,6 +156,7 @@ jobs:
                 python3-pytest \
                 python3-pyqt6 \
                 python3-pyqt6.qtwebengine \
+                python3-pyqt6.qtspeech \
                 python3-requests \
                 python3-dbus-next \
                 python3-pip \
