@@ -57,6 +57,7 @@ jobs:
             libva-drm2 \
             libpulse0 \
             libasound2t64 \
+            libminizip1t64 \
             libdbus-1-3 \
             libxcb-cursor0 \
             libxkbcommon-x11-0 \
