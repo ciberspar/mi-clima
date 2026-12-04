@@ -4,6 +4,8 @@
 
 import threading
 import time
+from urllib.parse import urlsplit
+
 from flask import Flask, request, jsonify, make_response
 
 try:
@@ -23,6 +25,28 @@ ORIGINS = {
     "http://127.0.0.1"
 }
 
+
+def allowed_origin(origin):
+    if origin in ORIGINS:
+        return True
+
+    try:
+        parsed = urlsplit(origin)
+        return (
+            parsed.scheme == "http"
+            and parsed.hostname == "localhost"
+            and parsed.port is not None
+            and 1 <= parsed.port <= 65535
+            and not parsed.path
+            and not parsed.query
+            and not parsed.fragment
+            and parsed.username is None
+            and parsed.password is None
+        )
+    except ValueError:
+        return False
+
+
 app = Flask(__name__)
 lock = threading.Lock()
 last_alert_id = None
@@ -31,7 +55,7 @@ last_alert_id = None
 def cors(response):
     origin = request.headers.get("Origin", "")
 
-    if origin in ORIGINS:
+    if allowed_origin(origin):
         response.headers["Access-Control-Allow-Origin"] = origin
         response.headers["Vary"] = "Origin"
 

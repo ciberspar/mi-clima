@@ -1,14 +1,12 @@
 """Servicio independiente de Bacus Alerts."""
 
 import logging
-import os
 import signal
 import time
-from pathlib import Path
 
 from clima_g.services.bacus_alerts import BacusAlerts
 from clima_g.services.weather import WeatherService
-from clima_g.storage.settings import SettingsStore
+from clima_g.storage.settings import SettingsStore, state_directory
 
 
 INTERVAL_SECONDS = 15 * 60
@@ -26,8 +24,7 @@ def main():
     signal.signal(signal.SIGTERM, stop_service)
     signal.signal(signal.SIGINT, stop_service)
 
-    state_home = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local" / "state")))
-    state_dir = state_home / "clima-g"
+    state_dir = state_directory()
     state_dir.mkdir(parents=True, exist_ok=True)
 
     logging.basicConfig(

@@ -1,7 +1,7 @@
 """Cabecera nativa de Clima G basada en la interfaz web."""
 
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QLinearGradient, QPainter
+from PyQt6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath
 from PyQt6.QtWidgets import (
     QWidget, QLabel, QPushButton, QVBoxLayout, QHBoxLayout,
     QFrame, QSizePolicy
@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import (
 class WeatherHeader(QWidget):
     city_requested = pyqtSignal()
     settings_requested = pyqtSignal()
+    location_requested = pyqtSignal()
     tab_changed = pyqtSignal(str)
 
     def __init__(self, parent=None):
@@ -29,11 +30,16 @@ class WeatherHeader(QWidget):
         self.cities_button.setToolTip("Mis ciudades")
         self.cities_button.clicked.connect(self.city_requested.emit)
 
+        self.location_button = self._round_button("📍")
+        self.location_button.setToolTip("Usar mi ubicación")
+        self.location_button.clicked.connect(self.location_requested.emit)
+
         self.settings_button = self._round_button("•••")
         self.settings_button.setToolTip("Configuración")
         self.settings_button.clicked.connect(self.settings_requested.emit)
 
         actions.addWidget(self.cities_button)
+        actions.addWidget(self.location_button)
         actions.addStretch()
         actions.addWidget(self.settings_button)
         root.addLayout(actions)
@@ -234,6 +240,7 @@ class WeatherHeader(QWidget):
         button = QPushButton(text)
         button.setFixedSize(36, 36)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
+        button.setProperty("roundAction", True)
         button.setStyleSheet("""
             QPushButton {
                 background: rgba(255,255,255,0.25);
@@ -298,7 +305,17 @@ class WeatherHeader(QWidget):
         gradient.setColorAt(0, QColor("#0284c7"))
         gradient.setColorAt(1, QColor("#38bdf8"))
 
+        radius = 24
+        path = QPainterPath()
+        path.moveTo(0, self.height())
+        path.lineTo(0, radius)
+        path.quadTo(0, 0, radius, 0)
+        path.lineTo(self.width() - radius, 0)
+        path.quadTo(self.width(), 0, self.width(), radius)
+        path.lineTo(self.width(), self.height())
+        path.closeSubpath()
+
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(gradient)
-        painter.drawRoundedRect(self.rect(), 0, 0)
+        painter.drawPath(path)
         painter.end()

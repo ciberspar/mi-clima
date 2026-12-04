@@ -48,6 +48,11 @@ QWidget {{
 QWidget#climaGMainWindow, QWidget#climaGPage {{
     background-color: {p['background']};
 }}
+QWidget#climaGContent {{ background-color: {p['background']}; }}
+QFrame#webCard {{
+    background-color: {p['surface']}; border: 1px solid {p['line']};
+    border-radius: 24px;
+}}
 QWidget#weatherHeader {{ color: #ffffff; background: transparent; }}
 QLabel {{ color: {p['text']}; background: transparent; }}
 QLabel[muted="true"] {{ color: {p['muted']}; font-size: 12px; }}
@@ -107,6 +112,14 @@ QPushButton[roundAction="true"] {{
     border-radius: 18px; padding: 0;
 }}
 QPushButton[roundAction="true"]:hover {{ background: rgba(255,255,255,95); }}
+QPushButton[hourlyMode="true"] {{
+    color: {p['text']}; background: {p['surface_alt']};
+    border: 1px solid {p['line']}; border-radius: 16px;
+    padding: 0; font-size: 15px;
+}}
+QPushButton[hourlyMode="true"]:checked {{
+    color: #ffffff; background: {p['navy']};
+}}
 QPushButton#weatherTab {{
     color: rgba(255,255,255,185); background: transparent;
     border-radius: 10px; padding: 9px 5px; font-size: 12px; font-weight: 600;

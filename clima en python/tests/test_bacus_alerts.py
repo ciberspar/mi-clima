@@ -7,7 +7,10 @@ from clima_g.services.bacus_alerts import BacusAlerts
 
 @pytest.fixture
 def alerts(tmp_path, monkeypatch):
-    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    monkeypatch.setattr(
+        "clima_g.services.bacus_alerts.state_directory",
+        lambda: tmp_path / "clima-g",
+    )
     service = BacusAlerts()
     service.notify_command = None
     return service
@@ -139,7 +142,10 @@ def test_sin_notify_send(alerts):
 
 
 def test_carga_estado_persistido(tmp_path, monkeypatch):
-    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    monkeypatch.setattr(
+        "clima_g.services.bacus_alerts.state_directory",
+        lambda: tmp_path / "clima-g",
+    )
 
     directory = tmp_path / "clima-g"
     directory.mkdir()
@@ -156,7 +162,10 @@ def test_carga_estado_persistido(tmp_path, monkeypatch):
 
 
 def test_archivo_estado_invalido(tmp_path, monkeypatch):
-    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    monkeypatch.setattr(
+        "clima_g.services.bacus_alerts.state_directory",
+        lambda: tmp_path / "clima-g",
+    )
 
     directory = tmp_path / "clima-g"
     directory.mkdir()
@@ -172,7 +181,10 @@ def test_archivo_estado_invalido(tmp_path, monkeypatch):
 
 
 def test_guardado_estado(tmp_path, monkeypatch):
-    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    monkeypatch.setattr(
+        "clima_g.services.bacus_alerts.state_directory",
+        lambda: tmp_path / "clima-g",
+    )
 
     service = BacusAlerts()
     service.last_notifications = {"lluvia|Córdoba": 123}
