@@ -4,7 +4,9 @@ Version: 1.34.0
 Summary: Clima G Desktop - Aplicación meteorológica multiplataforma
 Requires-Python: >=3.10
 Requires-Dist: PyQt6<7,>=6.7
+Requires-Dist: PyQt6-WebEngine<7,>=6.7
 Requires-Dist: requests<3,>=2.32
+Requires-Dist: dbus-next<0.3,>=0.2.3; sys_platform == "linux"
 Provides-Extra: dev
 Requires-Dist: pytest<10,>=8; extra == "dev"
 Requires-Dist: pyinstaller<7,>=6; extra == "dev"

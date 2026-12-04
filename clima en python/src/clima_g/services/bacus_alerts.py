@@ -1,13 +1,13 @@
 """Bacus Alerts: notificaciones meteorológicas de Clima G."""
 
 import json
-import os
 import shutil
 import subprocess
 import time
 from pathlib import Path
 
 from clima_g.services.baco import generar_decreto
+from clima_g.storage.settings import state_directory
 
 
 class BacusAlerts:
@@ -29,13 +29,7 @@ class BacusAlerts:
             / "favicon.svg"
         )
 
-        state_home = Path(
-            os.environ.get(
-                "XDG_STATE_HOME",
-                str(Path.home() / ".local" / "state")
-            )
-        )
-        self.state_dir = state_home / "clima-g"
+        self.state_dir = state_directory()
         self.state_file = self.state_dir / "bacus-alerts.json"
 
         self.last_notifications = self._load_state()

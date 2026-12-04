@@ -18,12 +18,26 @@ permissions:
 
 jobs:
   tests:
-    name: Python ${{ matrix.python-version }}
-    runs-on: ubuntu-latest
+    name: Python ${{ matrix.python-version }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
+        include:
+          - os: ubuntu-latest
+            python-version: "3.10"
+          - os: ubuntu-latest
+            python-version: "3.11"
+          - os: ubuntu-latest
+            python-version: "3.12"
+          - os: ubuntu-24.04-arm
+            python-version: "3.12"
+          - os: macos-latest
+            python-version: "3.12"
+          - os: macos-15-intel
+            python-version: "3.12"
+          - os: windows-latest
+            python-version: "3.12"
 
     defaults:
       run:
@@ -46,6 +60,14 @@ jobs:
           pip install -e ".[dev]"
 
       - name: Ejecutar pruebas
+        if: runner.os != 'Linux'
         env:
           PYTHONPATH: src
+        run: python -m pytest -v
+
+      - name: Ejecutar pruebas Linux sin pantalla
+        if: runner.os == 'Linux'
+        env:
+          PYTHONPATH: src
+          QT_QPA_PLATFORM: offscreen
         run: python -m pytest -v

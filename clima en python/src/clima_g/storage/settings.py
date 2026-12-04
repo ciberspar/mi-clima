@@ -31,6 +31,50 @@ def data_directory(system=None, environ=None, home=None):
     return home / ".local" / "share" / "clima-g"
 
 
+def state_directory(system=None, environ=None, home=None):
+    """Devuelve el directorio de estado adecuado para cada sistema."""
+    system = system or sys.platform
+    environ = os.environ if environ is None else environ
+    home = Path.home() if home is None else Path(home)
+
+    if system.startswith("win"):
+        base = environ.get("LOCALAPPDATA") or environ.get("APPDATA")
+        if base:
+            return Path(base) / APP_NAME / "State"
+        return home / "AppData" / "Local" / APP_NAME / "State"
+
+    if system == "darwin":
+        return home / "Library" / "Application Support" / APP_NAME / "State"
+
+    xdg = environ.get("XDG_STATE_HOME")
+    if xdg and Path(xdg).is_absolute():
+        return Path(xdg) / "clima-g"
+
+    return home / ".local" / "state" / "clima-g"
+
+
+def cache_directory(system=None, environ=None, home=None):
+    """Devuelve el directorio de caché adecuado para cada sistema."""
+    system = system or sys.platform
+    environ = os.environ if environ is None else environ
+    home = Path.home() if home is None else Path(home)
+
+    if system.startswith("win"):
+        base = environ.get("LOCALAPPDATA") or environ.get("APPDATA")
+        if base:
+            return Path(base) / APP_NAME / "Cache"
+        return home / "AppData" / "Local" / APP_NAME / "Cache"
+
+    if system == "darwin":
+        return home / "Library" / "Caches" / APP_NAME
+
+    xdg = environ.get("XDG_CACHE_HOME")
+    if xdg and Path(xdg).is_absolute():
+        return Path(xdg) / "clima-g"
+
+    return home / ".cache" / "clima-g"
+
+
 class SettingsStore:
     """Guarda preferencias, ciudades y procedencia de ubicación."""
 
@@ -54,6 +98,10 @@ class SettingsStore:
                 "external_wifi_enabled": False,
                 "external_wifi_provider": None,
                 "external_wifi_consent": False,
+            },
+            "app_preferences": {
+                "theme": "light",
+                "temperature_unit": "C",
             },
             "favorites": [],
         }
@@ -119,6 +167,15 @@ class SettingsStore:
                     "external_wifi_consent": consent,
                 }
 
+            app_preferences = stored.get("app_preferences")
+            if isinstance(app_preferences, dict):
+                theme = app_preferences.get("theme")
+                unit = app_preferences.get("temperature_unit")
+                if isinstance(theme, str) and theme in {"light", "dark"}:
+                    data["app_preferences"]["theme"] = theme
+                if isinstance(unit, str) and unit in {"C", "F"}:
+                    data["app_preferences"]["temperature_unit"] = unit
+
             favorites = stored.get("favorites")
             if isinstance(favorites, list):
                 data["favorites"] = [
@@ -179,6 +236,34 @@ class SettingsStore:
     def get_location_preferences(self):
         """Devuelve las preferencias de ubicación y privacidad."""
         return dict(self.load()["location_preferences"])
+
+    def get_app_preferences(self):
+        """Devuelve las preferencias visuales y de unidades."""
+        return dict(self.load()["app_preferences"])
+
+    def set_app_preferences(self, **preferences):
+        """Valida y guarda las preferencias compatibles de la app."""
+        allowed = {"theme", "temperature_unit"}
+        if not preferences or set(preferences) - allowed:
+            raise ValueError("Las preferencias de la aplicación no son válidas.")
+
+        data = self.load()
+        current = data["app_preferences"]
+
+        if "theme" in preferences:
+            theme = preferences["theme"]
+            if not isinstance(theme, str) or theme not in {"light", "dark"}:
+                raise ValueError("El tema debe ser claro u oscuro.")
+            current["theme"] = theme
+
+        if "temperature_unit" in preferences:
+            unit = preferences["temperature_unit"]
+            if not isinstance(unit, str) or unit not in {"C", "F"}:
+                raise ValueError("La unidad debe ser Celsius o Fahrenheit.")
+            current["temperature_unit"] = unit
+
+        self.save(data)
+        return dict(current)
 
     def set_external_wifi_location(
         self,

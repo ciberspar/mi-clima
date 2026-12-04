@@ -1,8 +1,12 @@
-
 from pathlib import Path
 
 from clima_g.config import APP_NAME
-from clima_g.storage.settings import SettingsStore, data_directory
+from clima_g.storage.settings import (
+    SettingsStore,
+    cache_directory,
+    data_directory,
+    state_directory,
+)
 
 
 def test_windows_data_directory(tmp_path):
@@ -11,7 +15,6 @@ def test_windows_data_directory(tmp_path):
         environ={"APPDATA": "C:/Users/Test/AppData/Roaming"},
         home=tmp_path,
     )
-
     expected = Path("C:/Users/Test/AppData/Roaming") / APP_NAME
     assert result == expected
 
@@ -32,6 +35,54 @@ def test_linux_data_directory(tmp_path):
         home=tmp_path,
     )
     assert result == tmp_path / "data" / "clima-g"
+
+
+def test_state_directory_uses_platform_paths(tmp_path):
+    assert state_directory(
+        system="win32",
+        environ={"LOCALAPPDATA": "C:/Users/Test/AppData/Local"},
+        home=tmp_path,
+    ) == Path("C:/Users/Test/AppData/Local") / "Clima G" / "State"
+
+    assert state_directory(
+        system="darwin",
+        environ={},
+        home=tmp_path,
+    ) == tmp_path / "Library" / "Application Support" / "Clima G" / "State"
+
+    assert state_directory(
+        system="linux",
+        environ={"XDG_STATE_HOME": str(tmp_path / "state")},
+        home=tmp_path,
+    ) == tmp_path / "state" / "clima-g"
+
+
+def test_state_directory_ignores_relative_xdg_path(tmp_path):
+    assert state_directory(
+        system="linux",
+        environ={"XDG_STATE_HOME": "relative/state"},
+        home=tmp_path,
+    ) == tmp_path / ".local" / "state" / "clima-g"
+
+
+def test_cache_directory_uses_platform_paths(tmp_path):
+    assert cache_directory(
+        system="win32",
+        environ={"LOCALAPPDATA": "C:/Users/Test/AppData/Local"},
+        home=tmp_path,
+    ) == Path("C:/Users/Test/AppData/Local") / "Clima G" / "Cache"
+
+    assert cache_directory(
+        system="darwin",
+        environ={},
+        home=tmp_path,
+    ) == tmp_path / "Library" / "Caches" / "Clima G"
+
+    assert cache_directory(
+        system="linux",
+        environ={"XDG_CACHE_HOME": str(tmp_path / "cache")},
+        home=tmp_path,
+    ) == tmp_path / "cache" / "clima-g"
 
 
 def test_location_persistence(tmp_path):
@@ -121,3 +172,30 @@ def test_old_settings_remain_compatible(tmp_path):
 
     assert store.get_location()["name"] == "Córdoba"
     assert store.get_location_metadata()["source"] == "default"
+
+
+def test_app_preferences_persist_and_validate(tmp_path):
+    store = SettingsStore(tmp_path)
+
+    assert store.get_app_preferences() == {
+        "theme": "light",
+        "temperature_unit": "C",
+    }
+
+    store.set_app_preferences(theme="dark", temperature_unit="F")
+    assert SettingsStore(tmp_path).get_app_preferences() == {
+        "theme": "dark",
+        "temperature_unit": "F",
+    }
+
+    for preferences in (
+        {"theme": "blue"},
+        {"temperature_unit": "K"},
+        {"theme": []},
+    ):
+        try:
+            store.set_app_preferences(**preferences)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Debió rechazar la preferencia inválida.")

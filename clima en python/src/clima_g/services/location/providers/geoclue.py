@@ -3,6 +3,7 @@
 import asyncio
 import importlib.util
 
+from clima_g.config import APP_ID
 from clima_g.services.location.base import LocationProvider
 from clima_g.services.location.models import Location
 
@@ -19,7 +20,7 @@ class GeoClueProvider(LocationProvider):
     name = "geoclue"
     priority = 20
 
-    def __init__(self, desktop_id="com.climag.desktop"):
+    def __init__(self, desktop_id=APP_ID):
         self.desktop_id = desktop_id
 
     def is_available(self):

@@ -1,5 +1,9 @@
 PyQt6<7,>=6.7
+PyQt6-WebEngine<7,>=6.7
 requests<3,>=2.32
+
+[:sys_platform == "linux"]
+dbus-next<0.3,>=0.2.3
 
 [dev]
 pytest<10,>=8

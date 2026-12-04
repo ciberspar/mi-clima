@@ -1,0 +1,68 @@
+name: Clima G Desktop Windows
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Windows x64 setup.exe
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python x64
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: x64
+          cache: pip
+          cache-dependency-path: "clima en python/requirements.txt"
+
+      - name: Instalar Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Instalar dependencias de Clima G
+        working-directory: clima en python
+        run: python -m pip install -e ".[dev]"
+
+      - name: Crear ejecutable e instalador
+        working-directory: clima en python
+        run: python packaging/build.py --platform windows
+
+      - name: Publicar artefactos de Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: clima-g-windows-x64
+          path: |
+            clima en python/dist/packages/clima-g-windows-*.exe
+            clima en python/dist/packages/clima-g-setup-x64-*.exe
+          if-no-files-found: error
+
+      - name: Adjuntar instaladores al Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release view $env:RELEASE_TAG *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $env:RELEASE_TAG --generate-notes
+            if ($LASTEXITCODE -ne 0) {
+              gh release view $env:RELEASE_TAG *> $null
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          }
+          $packages = Get-ChildItem "clima en python/dist/packages" -Filter "*.exe" |
+            ForEach-Object { $_.FullName }
+          if (-not $packages) { throw "No se encontraron instaladores .exe" }
+          gh release upload $env:RELEASE_TAG @packages --clobber
+        shell: pwsh
