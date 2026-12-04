@@ -187,7 +187,7 @@ def package_deb(application, artifact_name):
             "Priority: optional\n"
             "Depends: libc6, libasound2 | libasound2t64, libdbus-1-3, "
             "libdrm2, libegl1, libfontconfig1, libfreetype6, libgbm1, "
-            "libpulse0, libva-drm2, "
+            "libminizip1 | libminizip1t64, libpulse0, libva-drm2, "
             "libgl1, libglib2.0-0 | libglib2.0-0t64, libnspr4, libnss3, "
             "libudev1, libx11-6, libx11-xcb1, libxcb1, libxcb-cursor0, "
             "libxcb-dri3-0, libxcb-icccm4, libxcb-image0, "
@@ -253,10 +253,6 @@ def package_rpm(application, artifact_name):
             str(output),
             "--chdir",
             str(root),
-            "opt/clima-g",
-            "usr/bin/clima-g",
-            "usr/share/applications/com.climag.desktop.desktop",
-            "usr/share/icons/hicolor/scalable/apps/clima-g.svg",
         ]
         for dependency in (
             "alsa-lib",
@@ -282,6 +278,7 @@ def package_rpm(application, artifact_name):
             "libxkbfile",
             "mesa-libEGL",
             "mesa-libGL",
+            "minizip",
             "nspr",
             "nss",
             "pulseaudio-libs",
@@ -293,6 +290,14 @@ def package_rpm(application, artifact_name):
             "xcb-util-wm",
         ):
             command.extend(("--depends", dependency))
+        command.extend(
+            (
+                "opt/clima-g",
+                "usr/bin/clima-g",
+                "usr/share/applications/com.climag.desktop.desktop",
+                "usr/share/icons/hicolor/scalable/apps/clima-g.svg",
+            )
+        )
         run(command)
 
 
