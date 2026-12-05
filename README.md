@@ -1,5 +1,15 @@
 # 🌤️ Clima G - Aplicación del Tiempo en Vivo & Alertas del Imperio de Baco
 
+🌦️ Clima G busca colaboradores
+¡Ayudanos a construir el futuro de Clima G!
+No necesitás ser un experto para participar.
+¿Encontraste un error? Abrí un Issue.
+¿Tenés una idea? Compartila en Discussions.
+¿Sabés programar? Enviá un Pull Request.
+¿Querés experimentar? Hacé un Fork.
+Cada contribución cuenta. �
+
+
 [![Clima Alertas](https://img.shields.io/github/actions/workflow/status/ciberspar/mi-clima/clima-alerta.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=Clima%20Alertas)](https://github.com/ciberspar/mi-clima/actions/workflows/clima-alerta.yml)
 [![Baco Report](https://img.shields.io/github/actions/workflow/status/ciberspar/mi-clima/baco-report.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=Baco%20Report)](https://github.com/ciberspar/mi-clima/actions/workflows/baco-report.yml)
 [![Auto Responder](https://img.shields.io/github/actions/workflow/status/ciberspar/mi-clima/auto-responder-issues.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=Auto%20Responder)](https://github.com/ciberspar/mi-clima/actions/workflows/auto-responder-issues.yml)
