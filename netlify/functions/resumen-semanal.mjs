@@ -1,5 +1,6 @@
 import { getStore } from "@netlify/blobs";
 import webpush from "web-push";
+import { extraerBearerToken } from "./access-token.mjs";
 
 // CLIMA G — Resumen semanal personal por ubicación.
 // Se ejecuta cada hora y genera el resumen al llegar al domingo a las 23:xx
@@ -13,7 +14,7 @@ const summariesStore = getStore("clima-g-resumenes-semanales");
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RETENTION_MS = 7 * DAY_MS;
 const ORIGENES_PERMITIDOS = new Set([
-  "https://ciberspar.github.io/mi-clima",
+  "https://ciberspar.github.io",
   "https://climag.duckdns.org",
   "https://www.climag.duckdns.org",
   "https://radiant-meringue-1bb8c2.netlify.app"
@@ -26,7 +27,7 @@ function responder(status, data, origin = "") {
     "Cache-Control": "no-store",
     "Vary": "Origin",
     "Access-Control-Allow-Methods": "GET, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type"
+    "Access-Control-Allow-Headers": "Authorization, Content-Type"
   };
   if (ORIGENES_PERMITIDOS.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
   return new Response(status === 204 ? null : JSON.stringify(data), { status, headers });
@@ -251,8 +252,8 @@ export default async function handler(request) {
   }
   if (request?.method === "GET") {
     if (!ORIGENES_PERMITIDOS.has(origin)) return responder(403, { success: false, error: "Origen no autorizado." });
-    const token = new URL(request.url).searchParams.get("token") || "";
-    if (!/^[a-f0-9]{64}$/.test(token)) return responder(401, { success: false, error: "Token inválido." }, origin);
+    const token = extraerBearerToken(request);
+    if (!token) return responder(401, { success: false, error: "Token inválido." }, origin);
 
     const listado = await summariesStore.list({ prefix: `devices/${token}/` });
     const summaries = [];

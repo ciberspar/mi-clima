@@ -169,9 +169,11 @@ jobs:
           - runner: ubuntu-24.04
             arch: x86_64
             appimage_arch: x86_64
+            appimage_sha256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
           - runner: ubuntu-24.04-arm
             arch: aarch64
             appimage_arch: aarch64
+            appimage_sha256: f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158
     defaults:
       run:
         working-directory: clima en python
@@ -223,10 +225,12 @@ jobs:
       - name: Download AppImageKit
         env:
           APPIMAGE_ARCH: ${{ matrix.appimage_arch }}
+          APPIMAGE_SHA256: ${{ matrix.appimage_sha256 }}
         run: |
           curl -fsSL \
-            "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-${APPIMAGE_ARCH}.AppImage" \
+            "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-${APPIMAGE_ARCH}.AppImage" \
             -o /tmp/appimagetool.AppImage
+          echo "${APPIMAGE_SHA256}  /tmp/appimagetool.AppImage" | sha256sum --check
           chmod +x /tmp/appimagetool.AppImage
 
       - name: Install project
