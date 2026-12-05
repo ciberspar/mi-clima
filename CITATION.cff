@@ -1,0 +1,10 @@
+
+cff-version: 1.2.0
+message: "If you use Clima G in your work, please cite it using this metadata."
+type: software
+title: "Clima G"
+authors:
+  - name: "ciberspar"
+repository-code: "https://github.com/ciberspar/mi-clima"
+url: "https://climag.duckdns.org/"
+license: MIT
