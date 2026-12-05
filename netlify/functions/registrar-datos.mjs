@@ -1,10 +1,16 @@
 import { getStore } from "@netlify/blobs";
 import { evaluarClima } from "./clima-g-core.mjs";
+import {
+  extraerBearerToken,
+  hashAccessToken,
+  ubicacionRegistrada
+} from "./access-token.mjs";
 
 // CLIMA G — Receptor de observaciones y archivo diario.
 // No consulta proveedores externos: recibe exclusivamente datos ya obtenidos
 // y mostrados por la aplicación Clima G.
 const store = getStore("clima-g-datos-meteorologicos");
+const subscriptionsStore = getStore("clima-g-suscripciones");
 
 const ORIGENES_PERMITIDOS = new Set([
   "https://ciberspar.github.io",
@@ -21,7 +27,7 @@ function responder(status, data, origin = "") {
     "Cache-Control": "no-store",
     "Vary": "Origin",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type"
+    "Access-Control-Allow-Headers": "Authorization, Content-Type"
   };
   if (ORIGENES_PERMITIDOS.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
   return new Response(status === 204 ? null : JSON.stringify(data), { status, headers });
@@ -77,6 +83,21 @@ export default async function handler(request) {
   }
 
   try {
+    const token = extraerBearerToken(request);
+    if (!token) {
+      return responder(401, { success: false, error: "Token inválido." }, origin);
+    }
+    const tokenIndex = await subscriptionsStore.get(
+      `access-tokens/${hashAccessToken(token)}`,
+      { type: "json" }
+    );
+    const dispositivo = tokenIndex?.deviceKey
+      ? await subscriptionsStore.get(tokenIndex.deviceKey, { type: "json" })
+      : null;
+    if (!dispositivo || dispositivo.accessToken !== token) {
+      return responder(401, { success: false, error: "Token inválido." }, origin);
+    }
+
     const contentLength = Number(request.headers.get("content-length") || 0);
     if (contentLength > MAX_BODY_BYTES) {
       return responder(413, { success: false, error: "Datos demasiado grandes." }, origin);
@@ -92,6 +113,12 @@ export default async function handler(request) {
     }
 
     const { latitude, longitude, current, daily } = validado;
+    if (!ubicacionRegistrada(dispositivo, latitude, longitude)) {
+      return responder(403, {
+        success: false,
+        error: "La ubicación no está registrada para este dispositivo."
+      }, origin);
+    }
     const key = `locations/${claveUbicacion(latitude, longitude)}`;
     const anterior = await store.get(key, { type: "json" });
     const now = new Date();

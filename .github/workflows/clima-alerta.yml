@@ -7,7 +7,9 @@ on:
       - "docs/index.html"
       - "docs/sw.js"
       - "docs/manifest.json"
+      - "clima en python/src/clima_g/assets/web/index.html"
       - "netlify/functions/**"
+      - ".github/workflows/clima-g-desktop.yml"
       - ".github/workflows/clima-alerta.yml"
   pull_request:
     branches: [main]
@@ -15,7 +17,9 @@ on:
       - "docs/index.html"
       - "docs/sw.js"
       - "docs/manifest.json"
+      - "clima en python/src/clima_g/assets/web/index.html"
       - "netlify/functions/**"
+      - ".github/workflows/clima-g-desktop.yml"
       - ".github/workflows/clima-alerta.yml"
   workflow_dispatch:
 
@@ -39,11 +43,13 @@ jobs:
       - name: Validar sintaxis JavaScript
         run: |
           node --check netlify/functions/subscribe.mjs
+          node --check netlify/functions/access-token.mjs
           node --check netlify/functions/registrar-datos.mjs
           node --check netlify/functions/alertas.mjs
           node --check netlify/functions/resumen-semanal.mjs
           node --check netlify/functions/clima-g-core.mjs
           node --check docs/sw.js
+          node --test netlify/functions/access-token.test.mjs
           python3 -m json.tool docs/manifest.json > /dev/null
 
       - name: Validar integraciones y conservación de archivos
@@ -53,6 +59,11 @@ jobs:
           checks = {
             "suscripciones con varias ubicaciones": ("netlify/functions/subscribe.mjs", "validarUbicaciones"),
             "token privado por dispositivo": ("netlify/functions/subscribe.mjs", "accessToken"),
+            "índice de tokens protegido por hash": ("netlify/functions/subscribe.mjs", "access-tokens/${hashAccessToken(accessToken)}"),
+            "ingesta autenticada": ("netlify/functions/registrar-datos.mjs", "extraerBearerToken(request)"),
+            "ingesta limitada a ubicaciones registradas": ("netlify/functions/registrar-datos.mjs", "ubicacionRegistrada(dispositivo, latitude, longitude)"),
+            "resúmenes autenticados por bearer": ("netlify/functions/resumen-semanal.mjs", "extraerBearerToken(request)"),
+            "AppImageKit con hash verificado": (".github/workflows/clima-g-desktop.yml", "sha256sum --check"),
             "alertas personalizadas por ubicación": ("netlify/functions/alertas.mjs", "dispositivo.locations"),
             "archivo meteorológico diario": ("netlify/functions/registrar-datos.mjs", "history"),
             "evaluación de condiciones": ("netlify/functions/registrar-datos.mjs", "evaluarClima"),
@@ -71,6 +82,9 @@ jobs:
             print(("OK" if ok else "FAIL") + " - " + label)
             if not ok:
               failed.append(label)
+          for file in ("docs/index.html", "clima en python/src/clima_g/assets/web/index.html"):
+            if "?token=" in Path(file).read_text(encoding="utf-8"):
+              failed.append("token en URL de " + file)
           if failed:
             raise SystemExit("Fallaron comprobaciones: " + ", ".join(failed))
           PY

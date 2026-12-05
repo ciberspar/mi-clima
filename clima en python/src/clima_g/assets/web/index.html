@@ -880,8 +880,10 @@ async function registrarSuscripcionPush(subscription) {
 async function publicarDatosUbicacionClimaG(lat, lon, nombre, weather) {
   if (!weather?.current || !weather?.daily) return false;
   try {
+    const token = localStorage.getItem(CLIMAG_TOKEN_KEY);
+    if (!token) return false;
     const response = await fetchConTiempo(CLIMAG_DATOS_ENDPOINT, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
       body: JSON.stringify({ source: 'Clima G', version: '2.0.0', latitude: Number(lat), longitude: Number(lon), name: String(nombre || 'Ubicación').slice(0,100), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', weather })
     });
     return response.ok;
@@ -938,7 +940,7 @@ async function cargarResumenesSemanales() {
   try {
     const token = localStorage.getItem(CLIMAG_TOKEN_KEY);
     if (!token) { contenedor.innerHTML = '<p class="integration-note">Activá las notificaciones Push para recibir y consultar tus resúmenes semanales en este dispositivo.</p>'; return; }
-    const response = await fetchConTiempo(`${CLIMAG_RESUMEN_ENDPOINT}?token=${encodeURIComponent(token)}`, { cache: 'no-store' });
+    const response = await fetchConTiempo(CLIMAG_RESUMEN_ENDPOINT, { headers: { 'Authorization': `Bearer ${token}` }, cache: 'no-store' });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     const data = await response.json();
     const items = Array.isArray(data.summaries) ? data.summaries : [];

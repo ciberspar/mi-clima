@@ -1,5 +1,6 @@
 import { getStore } from "@netlify/blobs";
 import { createHash, randomBytes } from "node:crypto";
+import { hashAccessToken } from "./access-token.mjs";
 
 // CLIMA G — Registro de dispositivos Push y ubicaciones personales.
 // Cada suscripción conserva únicamente las ubicaciones de ese dispositivo.
@@ -164,6 +165,9 @@ export default async function handler(request) {
       lastAlertIds: Array.isArray(anterior?.lastAlertIds) ? anterior.lastAlertIds : [],
       createdAt: anterior?.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString()
+    });
+    await store.setJSON(`access-tokens/${hashAccessToken(accessToken)}`, {
+      deviceKey: key
     });
 
     return responder(201, {

@@ -1,9 +1,9 @@
 # Clima G Desktop: builds y paquetes
 
 Clima G Desktop usa PyInstaller y debe empaquetarse en el sistema operativo de
-destino. Los workflows `Desktop Linux`, `Desktop Windows` y `Desktop macOS`
-hacen builds nativos independientes; al publicar una etiqueta `v*`, adjuntan
-los paquetes a un GitHub Release.
+destino. El workflow `Clima G Desktop - Tests and Builds` ejecuta pruebas y
+builds nativos para Linux, Windows y macOS. Al publicar una etiqueta `v*`,
+adjunta todos los paquetes a un GitHub Release.
 
 ## Artefactos
 
