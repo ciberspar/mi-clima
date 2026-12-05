@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 from pathlib import Path
 
 
@@ -88,6 +89,46 @@ def prepare_output(path):
 
 def run(command, **kwargs):
     subprocess.run(command, cwd=PROJECT, check=True, **kwargs)
+
+
+def create_disk_image(command):
+    attempts = 3
+    for attempt in range(1, attempts + 1):
+        result = subprocess.run(
+            command,
+            cwd=PROJECT,
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode == 0:
+            if result.stdout:
+                sys.stdout.write(result.stdout)
+            if result.stderr:
+                sys.stderr.write(result.stderr)
+            return
+
+        if (
+            "resource busy" in (result.stderr or "").casefold()
+            and attempt < attempts
+        ):
+            print(
+                f"hdiutil encontró un recurso ocupado; "
+                f"reintentando ({attempt}/{attempts - 1})...",
+                file=sys.stderr,
+            )
+            time.sleep(attempt)
+            continue
+
+        if result.stdout:
+            sys.stdout.write(result.stdout)
+        if result.stderr:
+            sys.stderr.write(result.stderr)
+        raise subprocess.CalledProcessError(
+            result.returncode,
+            command,
+            output=result.stdout,
+            stderr=result.stderr,
+        )
 
 
 def build_frozen_app(target):
@@ -464,7 +505,7 @@ def package_macos(application):
             f"clima-g-macos-{platform.machine()}-v{APP_VERSION}.dmg"
         )
         prepare_output(image)
-        run(
+        create_disk_image(
             [
                 "hdiutil",
                 "create",
