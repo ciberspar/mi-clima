@@ -381,7 +381,7 @@ def package_appimage(application, artifact_name):
             "Exec=clima-g\n"
             "Icon=clima-g\n"
             "Terminal=false\n"
-            "Categories=Utility;Network;Weather;\n",
+            "Categories=Utility;X-Weather;\n",
             encoding="utf-8",
         )
         shutil.copy2(icon, app_dir / "clima-g.svg")

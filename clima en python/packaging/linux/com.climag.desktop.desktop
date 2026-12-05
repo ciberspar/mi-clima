@@ -5,5 +5,5 @@ Comment=Pronóstico, alertas y mapa meteorológico
 Exec=clima-g %U
 Icon=clima-g
 Terminal=false
-Categories=Utility;Network;Weather;
+Categories=Utility;X-Weather;
 StartupWMClass=clima-g
