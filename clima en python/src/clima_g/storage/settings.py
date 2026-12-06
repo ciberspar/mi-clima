@@ -102,6 +102,7 @@ class SettingsStore:
             "app_preferences": {
                 "theme": "light",
                 "temperature_unit": "C",
+                "baco_personality": "original",
             },
             "favorites": [],
         }
@@ -175,6 +176,9 @@ class SettingsStore:
                     data["app_preferences"]["theme"] = theme
                 if isinstance(unit, str) and unit in {"C", "F"}:
                     data["app_preferences"]["temperature_unit"] = unit
+                personality = app_preferences.get("baco_personality")
+                if personality in {"original", "normal", "grosero"}:
+                    data["app_preferences"]["baco_personality"] = personality
 
             favorites = stored.get("favorites")
             if isinstance(favorites, list):
@@ -243,7 +247,7 @@ class SettingsStore:
 
     def set_app_preferences(self, **preferences):
         """Valida y guarda las preferencias compatibles de la app."""
-        allowed = {"theme", "temperature_unit"}
+        allowed = {"theme", "temperature_unit", "baco_personality"}
         if not preferences or set(preferences) - allowed:
             raise ValueError("Las preferencias de la aplicación no son válidas.")
 
@@ -261,6 +265,12 @@ class SettingsStore:
             if not isinstance(unit, str) or unit not in {"C", "F"}:
                 raise ValueError("La unidad debe ser Celsius o Fahrenheit.")
             current["temperature_unit"] = unit
+
+        if "baco_personality" in preferences:
+            personality = preferences["baco_personality"]
+            if personality not in {"original", "normal", "grosero"}:
+                raise ValueError("La personalidad de Baco no es válida.")
+            current["baco_personality"] = personality
 
         self.save(data)
         return dict(current)

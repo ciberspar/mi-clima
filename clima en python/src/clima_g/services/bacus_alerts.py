@@ -1,10 +1,11 @@
 """Bacus Alerts: notificaciones meteorológicas de Clima G."""
 
+import asyncio
 import json
-import shutil
-import subprocess
 import time
 from pathlib import Path
+
+from desktop_notifier import DesktopNotifier, Icon, Urgency
 
 from clima_g.services.baco import generar_decreto
 from clima_g.storage.settings import state_directory
@@ -22,11 +23,16 @@ class BacusAlerts:
     STORM_CODES = {95, 96, 99}
 
     def __init__(self):
-        self.notify_command = shutil.which("notify-send")
         self.icon_path = (
             Path(__file__).resolve().parents[1]
             / "assets"
-            / "favicon.svg"
+            / "favicon-notification.png"
+        )
+
+        icon = Icon(path=self.icon_path) if self.icon_path.is_file() else None
+        self.notifier = DesktopNotifier(
+            app_name="Bacus Alerts for Clima G Desktop",
+            app_icon=icon,
         )
 
         self.state_dir = state_directory()
@@ -85,10 +91,7 @@ class BacusAlerts:
             return "horario no disponible"
 
     def notify(self, alert_type, title, message, location):
-        """Envía una notificación acompañada por el decreto de Baco."""
-
-        if not self.notify_command:
-            return False
+        """Envía una notificación nativa multiplataforma con el decreto de Baco."""
 
         key = f"{alert_type}|{location}"
         now = time.time()
@@ -101,42 +104,31 @@ class BacusAlerts:
         decree = self.current_decree
         imperial_message = (
             f"{decree.get('emoji', '🐢')} "
-            f"DECRETO IMPERIAL DE BACO\n"
-            f"{decree.get('titulo', 'Decreto imperial')}\n"
+            f"DECRETO IMPERIAL DE BACO\\n"
+            f"{decree.get('titulo', 'Decreto imperial')}\\n"
             f"{decree.get('mensaje', '')}"
         )
 
         body = (
-            f"{message}\n\n"
-            f"Ubicación: {location}\n\n"
-            f"━━━━━━━━━━━━━━━━━━\n"
+            f"{message}\\n\\n"
+            f"Ubicación: {location}\\n\\n"
+            f"━━━━━━━━━━━━━━━━━━\\n"
             f"{imperial_message}"
         )
 
-        command = [
-            self.notify_command,
-            "--app-name=Bacus Alerts for Clima G Desktop",
-            "--urgency=normal",
-            "--expire-time=12000",
-        ]
-
-        if self.icon_path.is_file():
-            command.extend(["--icon", str(self.icon_path)])
-
-        command.extend([title, body])
-
         try:
-            result = subprocess.run(
-                command,
-                check=False,
-                timeout=8,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+            notification_id = asyncio.run(
+                self.notifier.send(
+                    title=title,
+                    message=body,
+                    urgency=Urgency.Normal,
+                    timeout=12,
+                )
             )
-        except (OSError, subprocess.TimeoutExpired):
+        except Exception:
             return False
 
-        if result.returncode != 0:
+        if not notification_id:
             return False
 
         self.last_notifications[key] = now

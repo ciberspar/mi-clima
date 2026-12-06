@@ -229,17 +229,24 @@ object WeatherRepository {
         longitude: Double
     ): String {
         val url =
-            "https://geocoding-api.open-meteo.com/v1/reverse" +
-            "?latitude=$latitude&longitude=$longitude&language=es&format=json"
+            "https://nominatim.openstreetmap.org/reverse" +
+            "?format=json&lat=$latitude&lon=$longitude" +
+            "&zoom=10&accept-language=es"
 
-        val results = getJson(url).optJSONArray("results")
-        val place = results?.optJSONObject(0) ?: return "Mi ubicación"
-
-        return listOf(
-            place.optString("name"),
-            place.optString("admin1"),
-            place.optString("country")
-        ).filter { it.isNotBlank() }.distinct().joinToString(", ")
+        return try {
+            val place = getJson(url)
+            val address = place.optJSONObject("address") ?: JSONObject()
+            listOf(
+                address.optString("city"),
+                address.optString("town"),
+                address.optString("village"),
+                address.optString("suburb"),
+                address.optString("county"),
+                place.optString("display_name")
+            ).firstOrNull { it.isNotBlank() } ?: "Mi ubicación"
+        } catch (_: Exception) {
+            "Mi ubicación"
+        }
     }
 
     suspend fun getEarthquakes(): List<Earthquake> {

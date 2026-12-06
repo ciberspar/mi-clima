@@ -4,3 +4,5 @@ requests>=2.32,<3
 dbus-next>=0.2.3,<0.3; sys_platform == "linux"
 pytest>=8,<10
 pyinstaller>=6,<7
+
+desktop-notifier>=6.2,<7

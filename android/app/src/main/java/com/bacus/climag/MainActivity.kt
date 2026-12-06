@@ -1,9 +1,18 @@
 
 package com.bacus.climag
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Bundle
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
+import androidx.core.app.ActivityCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -23,6 +32,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.google.android.gms.location.LocationServices
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import java.util.Locale
+import kotlin.math.abs
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,14 +77,145 @@ private enum class ClimaTab {
 
 @Composable
 fun ClimaGApp() {
+    val activity = androidx.compose.ui.platform.LocalContext.current as? ComponentActivity
     var tab by remember { mutableStateOf(ClimaTab.HOY) }
     var pantallaCiudades by remember { mutableStateOf(false) }
     var pantallaAjustes by remember { mutableStateOf(false) }
-    var temaOscuro by remember { mutableStateOf(false) }
-    var unidadFahrenheit by remember { mutableStateOf(false) }
+    val preferences = remember {
+        activity?.getSharedPreferences("climag_prefs", Context.MODE_PRIVATE)
+    }
+    var temaOscuro by remember {
+        mutableStateOf(preferences?.getBoolean("tema_oscuro", false) ?: false)
+    }
+    var unidadFahrenheit by remember {
+        mutableStateOf(preferences?.getBoolean("unidad_fahrenheit", false) ?: false)
+    }
 
     var ciudad by remember { mutableStateOf("Detectando ubicación...") }
     var busqueda by remember { mutableStateOf("") }
+    var latitud by remember { mutableStateOf(-31.4201) }
+    var longitud by remember { mutableStateOf(-64.1888) }
+    var weather by remember { mutableStateOf<WeatherData?>(null) }
+    var airQuality by remember { mutableStateOf<AirQualityData?>(null) }
+    var earthquakes by remember { mutableStateOf<List<Earthquake>>(emptyList()) }
+    var disasterAlerts by remember { mutableStateOf<List<DisasterAlert>>(emptyList()) }
+    var cityResults by remember { mutableStateOf<List<CityResult>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    fun saveAndLoad(
+        latitude: Double,
+        longitude: Double,
+        placeName: String?
+    ) {
+        latitud = latitude
+        longitud = longitude
+        loading = true
+        errorMessage = null
+        scope.launch {
+            try {
+                val forecastResult = async { WeatherRepository.getForecast(latitude, longitude) }
+                val airResult = async { WeatherRepository.getAirQuality(latitude, longitude) }
+                val placeResult = async {
+                    placeName ?: WeatherRepository.reverseGeocode(latitude, longitude)
+                }
+                val earthquakeResult = async { WeatherRepository.getEarthquakes() }
+                val disasterResult = async { WeatherRepository.getDisasterAlerts() }
+
+                weather = forecastResult.await()
+                airQuality = airResult.await()
+                ciudad = placeResult.await()
+                earthquakes = earthquakeResult.await()
+                disasterAlerts = disasterResult.await()
+                preferences?.edit()?.apply {
+                    putFloat("latitud", latitude.toFloat())
+                    putFloat("longitud", longitude.toFloat())
+                    putString("ciudad", ciudad)
+                    apply()
+                }
+            } catch (exception: Exception) {
+                errorMessage = exception.message ?: "No se pudo actualizar el clima"
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { granted ->
+        val hasLocation = granted[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
+            granted[Manifest.permission.ACCESS_FINE_LOCATION] == true
+        if (hasLocation && activity != null) {
+            val fused = LocationServices.getFusedLocationProviderClient(activity)
+            if (ActivityCompat.checkSelfPermission(
+                    activity,
+                    Manifest.permission.ACCESS_FINE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED ||
+                ActivityCompat.checkSelfPermission(
+                    activity,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED
+            ) {
+                fused.lastLocation.addOnSuccessListener { location ->
+                    if (location != null) {
+                        saveAndLoad(location.latitude, location.longitude, null)
+                    } else {
+                        saveAndLoad(-31.4201, -64.1888, "Córdoba (Predeterminado)")
+                    }
+                }.addOnFailureListener {
+                    saveAndLoad(-31.4201, -64.1888, "Córdoba (Predeterminado)")
+                }
+            }
+        } else {
+            saveAndLoad(-31.4201, -64.1888, "Córdoba (Predeterminado)")
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val savedLat = preferences?.getFloat("latitud", Float.NaN) ?: Float.NaN
+        val savedLon = preferences?.getFloat("longitud", Float.NaN) ?: Float.NaN
+        val savedCity = preferences?.getString("ciudad", null)
+        if (!savedLat.isNaN() && !savedLon.isNaN()) {
+            latitud = savedLat.toDouble()
+            longitud = savedLon.toDouble()
+            ciudad = savedCity ?: "Última ubicación"
+        }
+
+        val hasLocation = activity != null && (
+            ActivityCompat.checkSelfPermission(
+                activity,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED ||
+                ActivityCompat.checkSelfPermission(
+                    activity,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED
+            )
+
+        if (hasLocation) {
+            val fused = LocationServices.getFusedLocationProviderClient(activity!!)
+            fused.lastLocation.addOnSuccessListener { location ->
+                if (location != null) {
+                    saveAndLoad(location.latitude, location.longitude, null)
+                } else {
+                    saveAndLoad(latitud, longitud, savedCity)
+                }
+            }.addOnFailureListener {
+                saveAndLoad(latitud, longitud, savedCity)
+            }
+        } else if (activity != null) {
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        } else {
+            saveAndLoad(latitud, longitud, savedCity)
+        }
+    }
 
     val fondo = if (temaOscuro) FondoOscuro else FondoClaro
     val tarjeta = if (temaOscuro) TarjetaOscura else Color.White
@@ -110,10 +257,24 @@ fun ClimaGApp() {
                         busqueda = busqueda,
                         onBusqueda = { busqueda = it },
                         onCerrar = { pantallaCiudades = false },
-                        onSeleccionar = {
-                            ciudad = it
+                        resultados = cityResults,
+                        loading = loading,
+                        onBuscar = { query ->
+                            scope.launch {
+                                cityResults = try {
+                                    WeatherRepository.searchCities(query)
+                                } catch (_: Exception) {
+                                    emptyList()
+                                }
+                            }
+                        },
+                        onSeleccionar = { result ->
+                            ciudad = result.name
+                            latitud = result.latitude
+                            longitud = result.longitude
                             pantallaCiudades = false
                             tab = ClimaTab.HOY
+                            saveAndLoad(result.latitude, result.longitude, result.name)
                         },
                         fondo = fondo,
                         texto = texto,
@@ -123,8 +284,14 @@ fun ClimaGApp() {
                     AjustesScreen(
                         temaOscuro = temaOscuro,
                         unidadFahrenheit = unidadFahrenheit,
-                        onTema = { temaOscuro = it },
-                        onUnidad = { unidadFahrenheit = it },
+                        onTema = {
+                            temaOscuro = it
+                            preferences?.edit()?.putBoolean("tema_oscuro", it)?.apply()
+                        },
+                        onUnidad = {
+                            unidadFahrenheit = it
+                            preferences?.edit()?.putBoolean("unidad_fahrenheit", it)?.apply()
+                        },
                         onCerrar = { pantallaAjustes = false },
                         tarjeta = tarjeta,
                         texto = texto,
@@ -137,7 +304,10 @@ fun ClimaGApp() {
                         onTab = { tab = it },
                         onCiudades = { pantallaCiudades = true },
                         onAjustes = { pantallaAjustes = true },
-                        unidad = if (unidadFahrenheit) "°F" else "°C"
+                        unidad = if (unidadFahrenheit) "°F" else "°C",
+                        weather = weather,
+                        loading = loading,
+                        onActualizar = { saveAndLoad(latitud, longitud, ciudad) }
                     )
 
                     Column(
@@ -152,7 +322,13 @@ fun ClimaGApp() {
                                 tarjeta = tarjeta,
                                 texto = texto,
                                 secundario = secundario,
-                                unidad = if (unidadFahrenheit) "°F" else "°C"
+                                unidad = if (unidadFahrenheit) "°F" else "°C",
+                                fahrenheit = unidadFahrenheit,
+                                weather = weather,
+                                loading = loading,
+                                alerts = disasterAlerts,
+                                earthquakes = earthquakes,
+                                onActualizar = { saveAndLoad(latitud, longitud, ciudad) }
                             )
 
                             ClimaTab.SEMANA -> SemanaScreen(
@@ -160,21 +336,29 @@ fun ClimaGApp() {
                                 tarjeta = tarjeta,
                                 texto = texto,
                                 secundario = secundario,
-                                unidad = if (unidadFahrenheit) "°F" else "°C"
+                                unidad = if (unidadFahrenheit) "°F" else "°C",
+                                fahrenheit = unidadFahrenheit,
+                                weather = weather
                             )
 
                             ClimaTab.AIRE -> AireScreen(
                                 fondo = fondo,
                                 tarjeta = tarjeta,
                                 texto = texto,
-                                secundario = secundario
+                                secundario = secundario,
+                                airQuality = airQuality,
+                                loading = loading
                             )
 
                             ClimaTab.MAPA -> MapaScreen(
                                 fondo = fondo,
                                 tarjeta = tarjeta,
                                 texto = texto,
-                                secundario = secundario
+                                secundario = secundario,
+                                latitude = latitud,
+                                longitude = longitud,
+                                earthquakes = earthquakes,
+                                weather = weather
                             )
                         }
 
@@ -201,7 +385,10 @@ private fun ClimaGHeader(
     onTab: (ClimaTab) -> Unit,
     onCiudades: () -> Unit,
     onAjustes: () -> Unit,
-    unidad: String
+    unidad: String,
+    weather: WeatherData?,
+    loading: Boolean,
+    onActualizar: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -254,7 +441,7 @@ private fun ClimaGHeader(
         Spacer(Modifier.height(12.dp))
 
         Text(
-            "🌤️",
+            weatherIcon(weather?.weatherCode),
             modifier = Modifier.fillMaxWidth(),
             fontSize = 48.sp,
             textAlign = TextAlign.Center
@@ -266,7 +453,9 @@ private fun ClimaGHeader(
             verticalAlignment = Alignment.Top
         ) {
             Text(
-                "--",
+                if (weather?.temperature != null) {
+                    displayTemperature(weather.temperature, unidad == "°F")
+                } else "--",
                 color = Color.White,
                 fontSize = 66.sp,
                 fontWeight = FontWeight.Bold
@@ -280,7 +469,11 @@ private fun ClimaGHeader(
         }
 
         Text(
-            "Cargando datos del clima",
+            when {
+                loading -> "Cargando datos del clima"
+                weather != null -> "Datos actualizados"
+                else -> "Sin datos disponibles"
+            },
             modifier = Modifier.fillMaxWidth(),
             color = Color.White,
             fontSize = 14.sp,
@@ -427,7 +620,13 @@ private fun HoyScreen(
     tarjeta: Color,
     texto: Color,
     secundario: Color,
-    unidad: String
+    unidad: String,
+    fahrenheit: Boolean,
+    weather: WeatherData?,
+    loading: Boolean,
+    alerts: List<DisasterAlert>,
+    earthquakes: List<Earthquake>,
+    onActualizar: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -470,10 +669,26 @@ private fun HoyScreen(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(19.dp)
             ) {
-                listOf("Ahora", "09:00", "12:00", "15:00", "18:00", "21:00")
-                    .forEach { hour ->
-                        HourItem(hour, unidad, secundario, texto)
+                val times = weather?.hourlyTimes.orEmpty()
+                val temperatures = weather?.hourlyTemperatures.orEmpty()
+                val codes = weather?.hourlyCodes.orEmpty()
+                if (times.isEmpty()) {
+                    listOf("Ahora", "09:00", "12:00", "15:00", "18:00", "21:00")
+                        .forEach { HourItem(it, unidad, secundario, texto) }
+                } else {
+                    times.take(24).forEachIndexed { index, time ->
+                        HourItem(
+                            time.takeLast(5),
+                            unidad,
+                            secundario,
+                            texto,
+                            if (temperatures.getOrNull(index) != null)
+                                displayTemperature(temperatures[index]!!, fahrenheit)
+                            else "--",
+                            weatherIcon(codes.getOrNull(index))
+                        )
                     }
+                }
             }
         }
 
@@ -494,7 +709,11 @@ private fun HoyScreen(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Text("Fase lunar: --", color = secundario, fontSize = 11.sp)
+                Text(
+                    "Fase lunar: ${moonPhaseName(weather?.moonPhase?.firstOrNull())}",
+                    color = secundario,
+                    fontSize = 11.sp
+                )
             }
 
             Spacer(Modifier.height(12.dp))
@@ -503,11 +722,16 @@ private fun HoyScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("🌑", fontSize = 38.sp)
+                Text(moonEmoji(weather?.moonPhase?.firstOrNull()), fontSize = 38.sp)
                 Spacer(Modifier.width(15.dp))
                 Column {
                     Text("Iluminación aprox.", color = secundario, fontSize = 11.sp)
-                    Text("-- %", color = texto, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "${moonIllumination(weather?.moonPhase?.firstOrNull())} %",
+                        color = texto,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
 
@@ -517,8 +741,8 @@ private fun HoyScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                MiniStat("🌙 Salida Luna", "--:--", fondo, tarjeta, texto, secundario)
-                MiniStat("🌘 Puesta Luna", "--:--", fondo, tarjeta, texto, secundario)
+                MiniStat("🌙 Salida Luna", formatTime(weather?.moonrise?.firstOrNull()), fondo, tarjeta, texto, secundario)
+                MiniStat("🌘 Puesta Luna", formatTime(weather?.moonset?.firstOrNull()), fondo, tarjeta, texto, secundario)
             }
 
             Spacer(Modifier.height(8.dp))
@@ -527,8 +751,8 @@ private fun HoyScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                MiniStat("☀️ Salida Sol", "--:--", fondo, tarjeta, texto, secundario)
-                MiniStat("🌅 Puesta Sol", "--:--", fondo, tarjeta, texto, secundario)
+                MiniStat("☀️ Salida Sol", formatTime(weather?.sunrise?.firstOrNull()), fondo, tarjeta, texto, secundario)
+                MiniStat("🌅 Puesta Sol", formatTime(weather?.sunset?.firstOrNull()), fondo, tarjeta, texto, secundario)
             }
         }
 
@@ -536,24 +760,60 @@ private fun HoyScreen(
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MiniStat("Sensación", "--$unidad", fondo, tarjeta, texto, secundario)
-                MiniStat("Humedad", "-- %", fondo, tarjeta, texto, secundario)
-                MiniStat("Viento", "-- km/h", fondo, tarjeta, texto, secundario)
+                MiniStat(
+                    "Sensación",
+                    weather?.feelsLike?.let { "${displayTemperature(it, fahrenheit)}$unidad" } ?: "--$unidad",
+                    fondo,
+                    tarjeta,
+                    texto,
+                    secundario
+                )
+                MiniStat("Humedad", weather?.humidity?.let { "$it %" } ?: "-- %", fondo, tarjeta, texto, secundario)
+                MiniStat("Viento", weather?.windSpeed?.let { "${it.toInt()} km/h" } ?: "-- km/h", fondo, tarjeta, texto, secundario)
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MiniStat("Máx / Mín", "--° / --°", fondo, tarjeta, texto, secundario)
-                MiniStat("Precipitación", "-- mm", fondo, tarjeta, texto, secundario)
-                MiniStat("Presión", "-- hPa", fondo, tarjeta, texto, secundario)
+                MiniStat(
+                    "Máx / Mín",
+                    "${weather?.dailyMax?.firstOrNull()?.let { displayTemperature(it, fahrenheit) } ?: "--"}° / " +
+                        "${weather?.dailyMin?.firstOrNull()?.let { displayTemperature(it, fahrenheit) } ?: "--"}°",
+                    fondo,
+                    tarjeta,
+                    texto,
+                    secundario
+                )
+                MiniStat(
+                    "Precipitación",
+                    weather?.dailyRain?.firstOrNull()?.let { "$it mm" } ?: "-- mm",
+                    fondo,
+                    tarjeta,
+                    texto,
+                    secundario
+                )
+                MiniStat(
+                    "Presión",
+                    weather?.pressure?.let { "${it.toInt()} hPa" } ?: "-- hPa",
+                    fondo,
+                    tarjeta,
+                    texto,
+                    secundario
+                )
             }
 
-            MiniStat("Índice UV", "--", fondo, tarjeta, texto, secundario)
+            MiniStat(
+                "Índice UV",
+                weather?.dailyUv?.firstOrNull()?.let { String.format(Locale.US, "%.1f", it) } ?: "--",
+                fondo,
+                tarjeta,
+                texto,
+                secundario
+            )
         }
 
-        AlertCard(texto)
+        AlertCard(texto, weather, alerts, earthquakes)
 
         Button(
-            onClick = {},
+            onClick = onActualizar,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
@@ -570,14 +830,16 @@ private fun HourItem(
     hour: String,
     unidad: String,
     secundario: Color,
-    texto: Color
+    texto: Color,
+    temperature: String = "--",
+    icon: String = "☀️"
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(hour, color = secundario, fontSize = 11.sp)
         Spacer(Modifier.height(7.dp))
-        Text("☀️", fontSize = 20.sp)
+        Text(icon, fontSize = 20.sp)
         Text(
-            "--$unidad",
+            if (temperature == "--") "--$unidad" else "$temperature$unidad",
             color = texto,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold
@@ -621,12 +883,24 @@ private fun MiniStat(
 }
 
 @Composable
-private fun AlertCard(texto: Color) {
+private fun AlertCard(
+    texto: Color,
+    weather: WeatherData?,
+    alerts: List<DisasterAlert>,
+    earthquakes: List<Earthquake>
+) {
+    val nearAlert = alerts.firstOrNull()
+    val nearEarthquake = earthquakes.firstOrNull()
+    val precip = weather?.dailyRain?.firstOrNull() ?: 0.0
+    val wind = weather?.windSpeed ?: 0.0
+    val code = weather?.weatherCode ?: 0
+    val (color, message) = weatherAlert(code, wind, precip, nearAlert, nearEarthquake)
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(VerdeAlerta)
+            .background(color)
             .padding(15.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

@@ -7,7 +7,7 @@ from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication
 
 from clima_g.config import APP_ID, APP_NAME, APP_VERSION
-from clima_g.ui.web_shell import WebShellWindow
+from clima_g.ui.main_window import MainWindow
 
 
 def main():
@@ -20,7 +20,7 @@ def main():
     icon_path = Path(__file__).resolve().parent / "assets" / "favicon.svg"
     app.setWindowIcon(QIcon(str(icon_path)))
 
-    window = WebShellWindow()
+    window = MainWindow()
 
     window.show()
     return app.exec()

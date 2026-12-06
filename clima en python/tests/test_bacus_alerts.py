@@ -12,7 +12,16 @@ def alerts(tmp_path, monkeypatch):
         lambda: tmp_path / "clima-g",
     )
     service = BacusAlerts()
-    service.notify_command = None
+
+    class FakeNotifier:
+        def __init__(self):
+            self.calls = []
+
+        async def send(self, **kwargs):
+            self.calls.append(kwargs)
+            return "test-notification"
+
+    service.notifier = FakeNotifier()
     return service
 
 
@@ -42,7 +51,7 @@ def hourly():
 
 
 def test_inicializacion(alerts):
-    assert alerts.notify_command is None
+    assert alerts.notifier.calls == []
     assert alerts.last_notifications == {}
     assert alerts.current_decree["emoji"] == "🐢"
 
@@ -132,13 +141,25 @@ def test_temperaturas_extremas(
     assert any(call[0] == expected for call in calls)
 
 
-def test_sin_notify_send(alerts):
+def test_envia_notificacion_nativa(alerts):
     assert alerts.notify(
         "lluvia",
         "Prueba",
         "Mensaje de prueba",
         "Córdoba",
-    ) is False
+    ) is True
+
+    notification = alerts.notifier.calls[0]
+    assert notification["title"] == "Prueba"
+    assert "Mensaje de prueba" in notification["message"]
+    assert "DECRETO IMPERIAL DE BACO" in notification["message"]
+    assert notification["timeout"] == 12
+
+
+def test_respeta_tiempo_entre_notificaciones(alerts):
+    assert alerts.notify("lluvia", "Prueba", "Mensaje", "Córdoba") is True
+    assert alerts.notify("lluvia", "Prueba", "Mensaje", "Córdoba") is False
+    assert len(alerts.notifier.calls) == 1
 
 
 def test_carga_estado_persistido(tmp_path, monkeypatch):
