@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import (
     QApplication, QWidget, QLabel, QPushButton, QVBoxLayout, QHBoxLayout,
     QGridLayout, QFrame, QScrollArea, QStackedWidget,
     QSizePolicy, QMessageBox, QDialog, QCheckBox,
-    QDialogButtonBox, QMenu,
+    QDialogButtonBox, QMenu, QButtonGroup, QWidgetAction,
 )
 
 from clima_g.config import APP_NAME, APP_VERSION, DEFAULT_LOCATION
@@ -238,6 +238,9 @@ class MainWindow(QWidget):
         self.app_preferences = self.settings_store.get_app_preferences()
         self.temperature_unit = self.app_preferences["temperature_unit"]
         self.theme_mode = self.app_preferences["theme"]
+        self.baco_personality = self.app_preferences.get(
+            "baco_personality", "original"
+        )
 
         # Inicializa los proveedores sin consultar la ubicación.
         self.location_manager = LocationManager(
@@ -403,6 +406,7 @@ class MainWindow(QWidget):
             self.map_widget.initialize()
 
     def show_settings_menu(self):
+        print("🐢 BACO: show_settings_menu EJECUTADA", flush=True)
         menu = QMenu(self)
 
         theme_action = QAction("Tema oscuro", menu)
@@ -425,6 +429,28 @@ class MainWindow(QWidget):
             unit_group.addAction(action)
             unit_menu.addAction(action)
 
+        title_action = QAction("🐢 Personalidad de Baco", menu)
+        title_action.setEnabled(False)
+        menu.addAction(title_action)
+
+        personality_group = QActionGroup(menu)
+        personality_group.setExclusive(True)
+
+        for value, label in (
+            ("original", "👑 Original"),
+            ("normal", "🙂 Normal"),
+            ("grosero", "🤬 Grosero"),
+        ):
+            action = QAction(label, menu)
+            action.setCheckable(True)
+            action.setChecked(self.baco_personality == value)
+            personality_group.addAction(action)
+            menu.addAction(action)
+            action.triggered.connect(
+                lambda checked=False, v=value:
+                self._set_baco_personality(v, menu)
+            )
+
         menu.addSeparator()
         menu.addAction("Conectar Clima en RGB", self.connect_rgb)
         menu.addAction(
@@ -438,8 +464,77 @@ class MainWindow(QWidget):
             "https://github.com/ciberspar/mi-clima/issues"
         ))
 
+        print("===== ACCIONES REALES DEL MENÚ =====", flush=True)
+        for item in menu.actions():
+            print(repr(item.text()), "visible:", item.isVisible(), flush=True)
+
         button = self.header.settings_button
         menu.exec(button.mapToGlobal(QPoint(0, button.height())))
+
+
+    def _add_baco_personality_selector(self, menu):
+        """Añade el selector de personalidad de Baco al menú."""
+        action = QWidgetAction(menu)
+        container = QWidget(menu)
+        layout = QHBoxLayout(container)
+        layout.setContentsMargins(10, 7, 10, 7)
+        layout.setSpacing(5)
+
+        label = QLabel("🐢 Personalidad de Baco")
+        layout.addWidget(label)
+
+        group = QButtonGroup(container)
+        group.setExclusive(True)
+
+        estilos = (
+            ("original", "👑 Original"),
+            ("normal", "🙂 Normal"),
+            ("grosero", "🤬 Grosero"),
+        )
+
+        for estilo, texto in estilos:
+            button = QPushButton(texto, container)
+            button.setCheckable(True)
+            button.setChecked(self.baco_personality == estilo)
+            button.setMinimumHeight(32)
+            button.setStyleSheet(
+                "QPushButton { padding: 5px 8px; border-radius: 7px; }"
+                "QPushButton:checked { background: #15803d; color: white; "
+                "font-weight: bold; }"
+            )
+            group.addButton(button)
+            layout.addWidget(button)
+
+            button.clicked.connect(
+                lambda checked=False, value=estilo:
+                self._set_baco_personality(value, menu)
+            )
+
+        action.setDefaultWidget(container)
+        menu.addAction(action)
+
+    def _set_baco_personality(self, personality, menu):
+        """Guarda y aplica la personalidad elegida."""
+        if personality not in {"original", "normal", "grosero"}:
+            return
+
+        try:
+            self.settings_store.set_app_preferences(
+                baco_personality=personality
+            )
+        except (OSError, ValueError, TypeError) as exc:
+            QMessageBox.warning(
+                self, "Personalidad de Baco",
+                f"No se pudo guardar la preferencia: {exc}"
+            )
+            return
+
+        self.baco_personality = personality
+        self.app_preferences["baco_personality"] = personality
+        menu.close()
+
+        if self.weather_data is not None:
+            self.refresh_weather()
 
     def set_theme_mode(self, enabled):
         theme = "dark" if enabled else "light"
@@ -1608,6 +1703,7 @@ class MainWindow(QWidget):
                 temperature,
                 weather_code,
                 uv_index if uv_index is not None else 0,
+                self.baco_personality,
             )
             self.header.update_baco(decree)
 

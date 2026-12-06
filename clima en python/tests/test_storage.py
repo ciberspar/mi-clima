@@ -180,12 +180,14 @@ def test_app_preferences_persist_and_validate(tmp_path):
     assert store.get_app_preferences() == {
         "theme": "light",
         "temperature_unit": "C",
+        "baco_personality": "original",
     }
 
     store.set_app_preferences(theme="dark", temperature_unit="F")
     assert SettingsStore(tmp_path).get_app_preferences() == {
         "theme": "dark",
         "temperature_unit": "F",
+        "baco_personality": "original",
     }
 
     for preferences in (
