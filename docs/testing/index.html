@@ -581,6 +581,31 @@
     .menu-dropdown { width: calc(100vw - 20px); right: 10px; }
   }
 
+
+.baco-menu-item { display:flex; justify-content:space-between; align-items:center; }
+.baco-switch { position:relative; display:inline-block; width:46px; height:25px; }
+.baco-switch input { opacity:0; width:0; height:0; }
+.baco-switch-slider { position:absolute; inset:0; cursor:pointer; border-radius:25px; background:#888; transition:.2s; }
+.baco-switch-slider:before { content:""; position:absolute; width:19px; height:19px; left:3px; bottom:3px; border-radius:50%; background:white; transition:.2s; }
+.baco-switch input:checked + .baco-switch-slider { background:#299b61; }
+.baco-switch input:checked + .baco-switch-slider:before { transform:translateX(21px); }
+#baco-estilo-menu { max-width:135px; padding:5px; border-radius:8px; }
+
+.baco-menu-item { display:block; }
+.baco-segmentado {
+  display:flex; width:100%; margin-top:10px; padding:3px;
+  border-radius:12px; background:rgba(128,128,128,.18);
+  gap:3px;
+}
+.baco-segmentado button {
+  flex:1; min-width:0; padding:9px 3px; border:0;
+  border-radius:9px; background:transparent;
+  color:inherit; font:inherit; font-size:12px; cursor:pointer;
+}
+.baco-segmentado button.activo {
+  background:var(--amber,#d6a94b);
+  color:#222; font-weight:700;
+}
 </style>
 </head>
 <body>
@@ -596,6 +621,16 @@
   </div>
 
   <div class="menu-dropdown" id="menuConfig">
+    
+<div class="menu-item baco-menu-item">
+  <span>🐢 Personalidad de Baco</span>
+  <div class="baco-segmentado" id="baco-segmentado">
+    <button type="button" data-estilo="original">Original</button>
+    <button type="button" data-estilo="normal">Normal</button>
+    <button type="button" data-estilo="grosero">Grosero</button>
+  </div>
+</div>
+
     <div class="menu-item" onclick="modoEdicionLista()"><span>✏️ Editar lista</span></div>
     <div class="menu-item" onclick="probarConexionRGB()"><span>🌈 Conectar Clima en RGB</span></div>
     <div class="menu-item" onclick="solicitarPermisoNotificacionesNativas()" role="button" tabindex="0"><span>🔔 Activar notificaciones Push</span></div>

@@ -142,17 +142,10 @@
   `;
 
   function iniciar() {
-    document.head.appendChild(css);
-    document.body.appendChild(panel);
+    document.getElementById("baco-personalidad")?.remove();
 
-    const selector = panel.querySelector("select");
-    selector.value = estilo;
+    const selector = null;
 
-    selector.addEventListener("change", () => {
-      estilo = selector.value;
-      try { localStorage.setItem(STORAGE_KEY, estilo); } catch (_) {}
-      actualizarDecreto();
-    });
 
     actualizarDecreto();
 
@@ -167,5 +160,144 @@
     document.addEventListener("DOMContentLoaded", iniciar, { once: true });
   } else {
     iniciar();
+  }
+})();
+
+/* Integración con el menú de configuración de Clima G */
+window.abrirPersonalidadBaco = function () {
+  const anterior = document.getElementById("baco-personalidad-dialog");
+  if (anterior) anterior.remove();
+
+  const dialogo = document.createElement("div");
+  dialogo.id = "baco-personalidad-dialog";
+  dialogo.style.cssText = `
+    position:fixed; inset:0; z-index:100001;
+    display:grid; place-items:center;
+    padding:20px; background:rgba(0,0,0,.55);
+  `;
+
+  dialogo.innerHTML = `
+    <section style="
+      width:min(340px,100%); padding:22px; border-radius:18px;
+      background:var(--card-bg,#fff); color:var(--text-color,#222);
+      box-shadow:0 10px 40px #0005; font:15px system-ui;
+    ">
+      <h3 style="margin-top:0">🐢 Personalidad de Baco</h3>
+      <p>Elegí cómo se expresa el emperador.</p>
+      <select id="baco-estilo-dialogo" style="
+        width:100%;padding:12px;border-radius:10px;font:inherit;
+      ">
+        <option value="original">👑 Original</option>
+        <option value="normal">🙂 Normal</option>
+        <option value="grosero">🤬 Grosero</option>
+      </select>
+      <button id="baco-cerrar-dialogo" style="
+        width:100%;margin-top:16px;padding:12px;border:0;
+        border-radius:10px;cursor:pointer;font:inherit;
+      ">Listo</button>
+    </section>
+  `;
+
+  document.body.appendChild(dialogo);
+
+  const selector = dialogo.querySelector("select");
+  selector.value = localStorage.getItem("climag-baco-personalidad") || "original";
+  selector.addEventListener("change", () => {
+    const principal = document.querySelector("#baco-personalidad select");
+    if (principal) {
+      principal.value = selector.value;
+      principal.dispatchEvent(new Event("change"));
+    } else {
+      localStorage.setItem("climag-baco-personalidad", selector.value);
+      location.reload();
+    }
+  });
+
+  dialogo.querySelector("button").addEventListener("click", () => dialogo.remove());
+  dialogo.addEventListener("click", e => {
+    if (e.target === dialogo) dialogo.remove();
+  });
+
+  document.getElementById("menuConfig")?.classList.remove("active");
+};
+
+/* Control desde el menú de tres puntos */
+(() => {
+  const iniciarMenuBaco = () => {
+    const toggle = document.getElementById("baco-toggle");
+    const selector = document.getElementById("baco-estilo-menu");
+    const itemEstilo = document.getElementById("baco-estilo-item");
+    if (!toggle || !selector || !itemEstilo) return;
+
+    const CLAVE_ACTIVO = "climag-baco-activo";
+    const CLAVE_ESTILO = "climag-baco-personalidad";
+
+    toggle.checked = localStorage.getItem(CLAVE_ACTIVO) !== "false";
+    selector.value = localStorage.getItem(CLAVE_ESTILO) || "original";
+    itemEstilo.style.display = toggle.checked ? "flex" : "none";
+
+    toggle.addEventListener("change", () => {
+      localStorage.setItem(CLAVE_ACTIVO, String(toggle.checked));
+      itemEstilo.style.display = toggle.checked ? "flex" : "none";
+      location.reload();
+    });
+
+    selector.addEventListener("change", () => {
+      localStorage.setItem(CLAVE_ESTILO, selector.value);
+      location.reload();
+    });
+
+    const panelAnterior = document.getElementById("baco-personalidad");
+    if (panelAnterior) panelAnterior.remove();
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", iniciarMenuBaco, { once: true });
+  } else {
+    iniciarMenuBaco();
+  }
+})();
+
+/* Selector único de tres estilos dentro del menú */
+(() => {
+  function conectarSelectorBaco() {
+    const selector = document.getElementById("baco-segmentado");
+    if (!selector || selector.dataset.conectado) return;
+    selector.dataset.conectado = "true";
+
+    const clave = "climag-baco-personalidad";
+    const estilos = ["original", "normal", "grosero"];
+
+    function actualizar(estilo) {
+      if (!estilos.includes(estilo)) estilo = "original";
+      localStorage.setItem(clave, estilo);
+
+      selector.querySelectorAll("button").forEach(boton => {
+        const activo = boton.dataset.estilo === estilo;
+        boton.classList.toggle("activo", activo);
+        boton.setAttribute("aria-pressed", String(activo));
+      });
+
+      const anterior = document.getElementById("baco-personalidad");
+      if (anterior) anterior.remove();
+
+      location.reload();
+    }
+
+    const guardado = localStorage.getItem(clave) || "original";
+    selector.querySelectorAll("button").forEach(boton => {
+      const activo = boton.dataset.estilo === guardado;
+      boton.classList.toggle("activo", activo);
+      boton.setAttribute("aria-pressed", String(activo));
+      boton.addEventListener("click", () => {
+        if (boton.dataset.estilo !== guardado) actualizar(boton.dataset.estilo);
+      });
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", conectarSelectorBaco, { once: true });
+  } else {
+    conectarSelectorBaco();
   }
 })();
