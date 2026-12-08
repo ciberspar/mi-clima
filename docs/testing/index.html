@@ -2196,9 +2196,20 @@ function renderWeather(data, place){
 
   actualizarGlobitoRojoPWA(c.temperature_2m);
 
-  const sunriseISO = d && d.sunrise ? d.sunrise[0] : null;
-  const sunsetISO = d && d.sunset ? d.sunset[0] : null;
   const dataTimeISO = c.time;
+
+  const todayStr = dataTimeISO
+    ? dataTimeISO.slice(0, 10)
+    : new Date().toISOString().slice(0, 10);
+
+  let todayIdx = d && d.time
+    ? d.time.findIndex(t => t === todayStr)
+    : -1;
+
+  if (todayIdx < 0) todayIdx = 0;
+
+  const sunriseISO = d?.sunrise?.[todayIdx] ?? null;
+  const sunsetISO = d?.sunset?.[todayIdx] ?? null;
 
   actualizarVentanaClima(weatherCode, c.temperature_2m, dataTimeISO, sunriseISO, sunsetISO);
   calcularDiferenciaAyer(data.hourly, c.temperature_2m);
