@@ -2444,37 +2444,6 @@ function renderWeek(d, todayIdx = 0, hourly = null) {
 }
 
 
-      horasHTML = horasDelDia.map(hIdx => {
-        const horaStr = hourly.time[hIdx].slice(11, 16);
-        const codeH = hourly.weather_code[hIdx];
-        const [descH, emojiH] = WEATHER_CODES[codeH] || ['—','🌡️'];
-        const tempH = convertirTemp(hourly.temperature_2m[hIdx]);
-        return `
-          <div class="week-hour-col">
-            <div class="week-hour-time">${escapeHTML(horaStr)}</div>
-            <div class="week-hour-icon">${emojiH}</div>
-            <div class="week-hour-val">${tempH}°</div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    return `
-      <div class="day-card">
-        <div class="day-row" onclick="toggleSemanaHoras('${wrapperId}')">
-          <div class="day-name">${escapeHTML(fmtDiaSemana(dateStr, i))}</div>
-          <div class="day-emoji">${emoji}</div>
-          <div class="day-precip">${d.precipitation_sum[actualIdx]} mm</div>
-          <div class="day-range"><b>${convertirTemp(d.temperature_2m_max[actualIdx])}°</b> / ${convertirTemp(d.temperature_2m_min[actualIdx])}°</div>
-        </div>
-        <div class="week-hourly-wrapper" id="${wrapperId}">
-          ${horasHTML}
-        </div>
-      </div>`;
-  }).join('');
-  document.getElementById('weekList').innerHTML = rows;
-}
-
 // PWA: instalación, estado de red y tema
 window.addEventListener('online', actualizarEstadoRed);
 window.addEventListener('offline', actualizarEstadoRed);
