@@ -2,218 +2,323 @@
 (() => {
   "use strict";
 
-  const GRASS_HEIGHT = 18;
-  const WALK_SPEED = 42;
-  const EDGE_PAUSE = 900;
+  const CONFIG = {
+    velocidad: 34,
+    velocidadAsustado: 95,
+    pausaExtremos: 700,
+    duracionSusto: 2300,
+    alturaPasto: 18,
+    margen: 8
+  };
 
-  let animationFrame = null;
-  let lastTime = 0;
-  let position = 0;
-  let direction = 1;
-  let pauseUntil = 0;
-  let observer = null;
-
-  let environment = null;
+  let contenedor = null;
   let turtle = null;
-  let grass = null;
-  let styleElement = null;
+  let suelo = null;
+
+  let posicion = 0;
+  let direccion = 1;
+  let pausaHasta = 0;
+  let asustadoHasta = 0;
+  let ultimoTiempo = 0;
+  let animacion = null;
+  let observador = null;
+  let iniciado = false;
+
+  const ESTILO_ID = "baco-walker-estilos";
+  const BACO_ID = "baco-walker";
+  const SUELO_ID = "baco-walker-ground";
 
   function crearEstilos() {
-    if (document.getElementById("baco-walker-styles")) return;
+    if (document.getElementById(ESTILO_ID)) return;
 
-    styleElement = document.createElement("style");
-    styleElement.id = "baco-walker-styles";
+    const style = document.createElement("style");
+    style.id = ESTILO_ID;
 
-    styleElement.textContent = `
-      #baco-grass {
+    style.textContent = `
+      #${SUELO_ID} {
         position: absolute;
-        left: 0;
         bottom: 0;
+        left: 0;
         width: 100%;
-        height: ${GRASS_HEIGHT}px;
+        height: ${CONFIG.alturaPasto}px;
+        background: linear-gradient(
+          to bottom,
+          #65a30d,
+          #4d7c0f
+        );
         z-index: 1;
         pointer-events: none;
-        background:
-          linear-gradient(
-            to bottom,
-            #72a94c 0px,
-            #548d39 3px,
-            #39732d 100%
-          );
-        border-top: 2px solid #91c96b;
-        box-sizing: border-box;
       }
 
-      #baco-walker {
+      #${BACO_ID} {
         position: absolute;
+        bottom: ${CONFIG.alturaPasto}px;
         left: 0;
-        bottom: ${GRASS_HEIGHT - 3}px;
         z-index: 2;
         font-size: 35px;
         line-height: 1;
+        user-select: none;
+        pointer-events: none;
         transform: scaleX(1);
         transform-origin: center bottom;
-        pointer-events: none;
-        user-select: none;
         will-change: left, transform;
-        filter: drop-shadow(0 2px 2px rgba(0,0,0,.25));
+        filter: drop-shadow(0 2px 2px rgba(0,0,0,.2));
       }
 
-      #baco-walker.walking {
-        animation: baco-bounce .38s ease-in-out infinite alternate;
+      #${BACO_ID}.scared {
+        animation: baco-scare .12s ease-in-out 8;
+        filter:
+          drop-shadow(0 0 5px #facc15)
+          drop-shadow(0 2px 2px rgba(0,0,0,.2));
       }
 
-      @keyframes baco-bounce {
-        from { translate: 0 0; }
-        to   { translate: 0 -3px; }
+      #${BACO_ID}.hiding {
+        transform: scaleX(1) scaleY(.55) !important;
+      }
+
+      @keyframes baco-scare {
+        0%, 100% { translate: 0 0; }
+        50% { translate: 0 -8px; }
       }
 
       @media (prefers-reduced-motion: reduce) {
-        #baco-walker.walking {
+        #${BACO_ID}.scared {
           animation: none;
         }
       }
     `;
 
-    document.head.appendChild(styleElement);
+    document.head.appendChild(style);
   }
 
-  function crearPasto() {
-    if (!environment) return;
+  function crearElementos() {
+    if (!contenedor) return;
 
-    grass = document.createElement("div");
-    grass.id = "baco-grass";
+    crearEstilos();
 
-    environment.appendChild(grass);
-  }
+    if (!suelo || !suelo.isConnected) {
+      suelo = document.getElementById(SUELO_ID);
 
-  function crearBaco() {
-    if (!environment) return;
-
-    turtle = document.createElement("div");
-    turtle.id = "baco-walker";
-    turtle.textContent = "🐢";
-    turtle.setAttribute("aria-label", "Baco caminando");
-    turtle.classList.add("walking");
-
-    environment.appendChild(turtle);
-  }
-
-  function mantenerElementos() {
-    if (!environment) return;
-
-    if (!document.getElementById("baco-grass")) {
-      crearPasto();
+      if (!suelo) {
+        suelo = document.createElement("div");
+        suelo.id = SUELO_ID;
+        contenedor.appendChild(suelo);
+      }
     }
 
-    if (!document.getElementById("baco-walker")) {
-      crearBaco();
-    }
+    if (!turtle || !turtle.isConnected) {
+      turtle = document.getElementById(BACO_ID);
 
-    grass = document.getElementById("baco-grass");
-    turtle = document.getElementById("baco-walker");
+      if (!turtle) {
+        turtle = document.createElement("div");
+        turtle.id = BACO_ID;
+        turtle.textContent = "🐢";
+        turtle.setAttribute("aria-hidden", "true");
+        contenedor.appendChild(turtle);
+      }
+    }
+  }
+
+  function limitarPosicion() {
+    if (!contenedor || !turtle) return;
+
+    const anchoContenedor = contenedor.clientWidth;
+    const anchoBaco = turtle.offsetWidth;
+
+    const maximo = Math.max(
+      CONFIG.margen,
+      anchoContenedor - anchoBaco - CONFIG.margen
+    );
+
+    posicion = Math.max(
+      CONFIG.margen,
+      Math.min(posicion, maximo)
+    );
   }
 
   function actualizarPosicion() {
-    if (!environment || !turtle) return;
+    if (!turtle || !turtle.isConnected) return;
 
-    const ancho = environment.clientWidth;
-    const anchoBaco = turtle.offsetWidth;
-    const limite = Math.max(0, ancho - anchoBaco);
+    limitarPosicion();
 
-    position = Math.max(0, Math.min(position, limite));
-
-    turtle.style.left = `${position}px`;
-    turtle.style.transform = `scaleX(${direction})`;
+    turtle.style.left = `${posicion}px`;
+    turtle.style.transform = `scaleX(${direccion})`;
   }
 
-  function animar(timestamp) {
-    if (!environment || !turtle) return;
+  function animar(tiempo) {
+    if (!iniciado) return;
 
-    if (!lastTime) lastTime = timestamp;
+    if (!contenedor || !contenedor.isConnected) {
+      detener();
+      return;
+    }
 
-    const delta = Math.min((timestamp - lastTime) / 1000, 0.05);
-    lastTime = timestamp;
+    if (!turtle || !turtle.isConnected) {
+      crearElementos();
+    }
 
-    const ancho = environment.clientWidth;
-    const anchoBaco = turtle.offsetWidth;
-    const limite = Math.max(0, ancho - anchoBaco);
+    if (!ultimoTiempo) ultimoTiempo = tiempo;
 
-    if (timestamp >= pauseUntil) {
-      position += direction * WALK_SPEED * delta;
+    const delta = Math.min(
+      (tiempo - ultimoTiempo) / 1000,
+      0.05
+    );
 
-      if (position >= limite) {
-        position = limite;
-        direction = -1;
-        pauseUntil = timestamp + EDGE_PAUSE;
-      } else if (position <= 0) {
-        position = 0;
-        direction = 1;
-        pauseUntil = timestamp + EDGE_PAUSE;
+    ultimoTiempo = tiempo;
+
+    if (tiempo >= pausaHasta) {
+      const ancho = contenedor.clientWidth;
+      const anchoBaco = turtle.offsetWidth;
+
+      const limiteDerecho = Math.max(
+        CONFIG.margen,
+        ancho - anchoBaco - CONFIG.margen
+      );
+
+      const velocidad = tiempo < asustadoHasta
+        ? CONFIG.velocidadAsustado
+        : CONFIG.velocidad;
+
+      posicion += direccion * velocidad * delta;
+
+      if (posicion >= limiteDerecho) {
+        posicion = limiteDerecho;
+        direccion = -1;
+        pausaHasta = tiempo + CONFIG.pausaExtremos;
+      } else if (posicion <= CONFIG.margen) {
+        posicion = CONFIG.margen;
+        direccion = 1;
+        pausaHasta = tiempo + CONFIG.pausaExtremos;
       }
     }
 
     actualizarPosicion();
 
-    animationFrame = requestAnimationFrame(animar);
+    animacion = requestAnimationFrame(animar);
+  }
+
+  function asustar(duracion = CONFIG.duracionSusto) {
+    if (!iniciado || !turtle) return;
+
+    const ahora = performance.now();
+
+    asustadoHasta = Math.max(
+      asustadoHasta,
+      ahora + duracion
+    );
+
+    direccion *= -1;
+    pausaHasta = 0;
+
+    turtle.classList.remove("hiding");
+    turtle.classList.remove("scared");
+
+    void turtle.offsetWidth;
+
+    turtle.classList.add("scared");
+
+    window.setTimeout(() => {
+      if (turtle && turtle.isConnected &&
+          performance.now() >= asustadoHasta) {
+        turtle.classList.remove("scared");
+      }
+    }, duracion + 50);
+  }
+
+  function esconderse(duracion = 1800) {
+    if (!turtle) return;
+
+    asustar(duracion);
+    turtle.classList.add("hiding");
+
+    window.setTimeout(() => {
+      if (turtle && turtle.isConnected) {
+        turtle.classList.remove("hiding");
+      }
+    }, duracion);
   }
 
   function iniciar() {
-    environment = document.getElementById("envLayer");
+    if (iniciado) return;
 
-    if (!environment) {
+    contenedor = document.getElementById("envLayer");
+
+    if (!contenedor) {
       console.warn("Baco Walker: no se encontró #envLayer.");
       return;
     }
 
-    detener();
+    iniciado = true;
 
-    crearEstilos();
-    mantenerElementos();
+    crearElementos();
 
-    position = 0;
-    direction = 1;
-    pauseUntil = 0;
-    lastTime = 0;
+    posicion = CONFIG.margen;
+    direccion = 1;
+    pausaHasta = 0;
+    asustadoHasta = 0;
+    ultimoTiempo = 0;
 
     actualizarPosicion();
 
-    animationFrame = requestAnimationFrame(animar);
+    if (observador) observador.disconnect();
 
-    observer = new MutationObserver(() => {
-      mantenerElementos();
-      actualizarPosicion();
+    observador = new MutationObserver(() => {
+      if (!iniciado || !contenedor) return;
+
+      if (!suelo || !suelo.isConnected ||
+          !turtle || !turtle.isConnected) {
+        crearElementos();
+        actualizarPosicion();
+      }
     });
 
-    observer.observe(environment, {
+    observador.observe(contenedor, {
       childList: true
     });
 
-    window.addEventListener("resize", actualizarPosicion);
+    animacion = requestAnimationFrame(animar);
   }
 
   function detener() {
-    if (animationFrame !== null) {
-      cancelAnimationFrame(animationFrame);
-      animationFrame = null;
+    iniciado = false;
+
+    if (animacion !== null) {
+      cancelAnimationFrame(animacion);
+      animacion = null;
     }
 
-    if (observer) {
-      observer.disconnect();
-      observer = null;
+    if (observador) {
+      observador.disconnect();
+      observador = null;
     }
 
-    window.removeEventListener("resize", actualizarPosicion);
+    if (turtle) turtle.remove();
+    if (suelo) suelo.remove();
+
+    turtle = null;
+    suelo = null;
+    ultimoTiempo = 0;
+  }
+
+  function actualizar() {
+    if (!iniciado) return;
+
+    crearElementos();
+    actualizarPosicion();
   }
 
   window.BacoWalker = {
     iniciar,
     detener,
-    actualizar: actualizarPosicion
+    actualizar,
+    asustar,
+    esconderse
   };
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", iniciar, { once: true });
+    document.addEventListener("DOMContentLoaded", iniciar, {
+      once: true
+    });
   } else {
     iniciar();
   }
