@@ -1,4 +1,3 @@
-```javascript
 /* =====================================================
    CLIMA G — OPEN-METEO FAKE CONSOLE
    Una pequeña parodia de Open-Meteo.
@@ -251,4 +250,3 @@ uv 8
     };
 
 })();
-```
