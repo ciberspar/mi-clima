@@ -55,6 +55,38 @@
       estilo = guardado;
     }
   } catch (_) {}
+    window.actualizarDecretoBaco = function (tempC, weatherCode, uvIndex) {
+    const emojiEl = document.getElementById("baco-emoji");
+    const statusEl = document.getElementById("baco-status");
+
+    if (!emojiEl || !statusEl) return;
+
+    const esLluvia = [
+      51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99
+    ].includes(weatherCode);
+
+    if (esLluvia) {
+      emojiEl.textContent = "🌧️🐢";
+      statusEl.textContent =
+        "Baco se resguardó en el caparazón. Repliegue táctico por lluvia.";
+    } else if (tempC >= 23 && uvIndex < 8) {
+      emojiEl.textContent = "☀️🐢";
+      statusEl.textContent =
+        "Baco está tomando sol en el balcón a capacidad máxima.";
+    } else if (tempC < 15) {
+      emojiEl.textContent = "❄️🐢";
+      statusEl.textContent =
+        "Fresco en la zona. Baco declaró estado de ahorro de energía.";
+    } else if (uvIndex >= 8) {
+      emojiEl.textContent = "🕶️🐢";
+      statusEl.textContent =
+        "UV elevado. Baco exige sombra y agua fresca para todos.";
+    } else {
+      emojiEl.textContent = "🚶‍♂️🐢";
+      statusEl.textContent =
+        "Clima templado. Baco realiza la inspección de rutina del balcón.";
+    }
+  };
 
   function transformarTexto(texto) {
     let resultado = texto;
