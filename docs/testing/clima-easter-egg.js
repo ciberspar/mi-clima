@@ -223,7 +223,8 @@ uv 8
         if (panel) panel.style.display = "none";
     }
 
-    // Atajo: cinco espacios rápidos en PC.
+
+    // PC: cinco espacios rápidos.
     let spaces = [];
 
     document.addEventListener("keydown", event => {
@@ -241,6 +242,32 @@ uv 8
             openTerminal();
         }
     });
+
+    // CELULAR: diez toques sobre el caparazón de Baco.
+    let bacoTaps = [];
+    let lastTap = 0;
+
+    document.addEventListener("pointerup", event => {
+        if (event.pointerType !== "touch") return;
+
+        const baco = event.target.closest("#baco-emoji, #baco-walker");
+        if (!baco) return;
+
+        const now = Date.now();
+
+        if (now - lastTap > 4000) {
+            bacoTaps = [];
+        }
+
+        lastTap = now;
+        bacoTaps.push(now);
+
+        if (bacoTaps.length >= 10) {
+            bacoTaps = [];
+            openTerminal();
+        }
+    });
+
 
     window.ClimaGOpenMeteoFake = {
         open: openTerminal,
