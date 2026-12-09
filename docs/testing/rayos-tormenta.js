@@ -10,6 +10,7 @@
 
   const estilo = document.createElement("style");
   estilo.id = "rayos-tormenta-estilos";
+
   estilo.textContent = `
     .rg-flash {
       position: absolute;
@@ -45,8 +46,9 @@
         #ffffff,
         #fef08a
       );
-      filter: drop-shadow(0 0 9px #fff)
-              drop-shadow(0 0 15px #60a5fa);
+      filter:
+        drop-shadow(0 0 9px #fff)
+        drop-shadow(0 0 15px #60a5fa);
       clip-path: polygon(
         55% 0, 100% 0, 61% 39%,
         88% 39%, 20% 100%, 39% 54%,
@@ -77,7 +79,10 @@
       0% { opacity: 0; transform: scale(.3); }
       20% { opacity: 1; transform: scale(1.15); }
       65% { opacity: .9; transform: scale(.85); }
-      100% { opacity: 0; transform: scale(.3) translateY(-8px); }
+      100% {
+        opacity: 0;
+        transform: scale(.3) translateY(-8px);
+      }
     }
 
     .rg-smoke {
@@ -120,6 +125,23 @@
     }
   }
 
+  function asegurarElementosTormenta() {
+    if (!envLayer || !envLayer.isConnected) return;
+
+    if (!envLayer.querySelector(".rg-storm-cloud")) {
+      const nube = document.createElement("div");
+      nube.className = "rg-storm-cloud";
+      nube.textContent = "⛈️";
+      envLayer.appendChild(nube);
+    }
+
+    if (!envLayer.querySelector(".rg-flash")) {
+      const flash = document.createElement("div");
+      flash.className = "rg-flash";
+      envLayer.appendChild(flash);
+    }
+  }
+
   function limpiar() {
     if (temporizador !== null) {
       clearTimeout(temporizador);
@@ -136,7 +158,11 @@
   }
 
   function crearDestello() {
-    if (!activo || !envLayer) return;
+    temporizador = null;
+
+    if (!activo || !envLayer || !envLayer.isConnected) return;
+
+    asegurarElementosTormenta();
 
     const flash = document.createElement("div");
     flash.className = "rg-flash";
@@ -166,8 +192,10 @@
     humo.style.left = `${x + 8}px`;
     envLayer.appendChild(humo);
 
-    if (window.BacoWalker &&
-        typeof window.BacoWalker.asustar === "function") {
+    if (
+      window.BacoWalker &&
+      typeof window.BacoWalker.asustar === "function"
+    ) {
       window.BacoWalker.asustar(2300);
     }
 
@@ -182,7 +210,7 @@
   }
 
   function programarRayo() {
-    if (!activo) return;
+    if (!activo || temporizador !== null) return;
 
     const espera = 3500 + Math.random() * 3500;
 
@@ -194,27 +222,24 @@
   function actualizar(codigo) {
     envLayer = document.getElementById("envLayer");
 
-    if (!envLayer) return;
+    if (!envLayer) {
+      limpiar();
+      return;
+    }
 
     if (!CODIGOS_TORMENTA.includes(Number(codigo))) {
       limpiar();
       return;
     }
 
-    if (activo) return;
-
-    activo = true;
     instalarEstilos();
 
-    const nube = document.createElement("div");
-    nube.className = "rg-storm-cloud";
-    nube.textContent = "⛈️";
-    envLayer.appendChild(nube);
+    activo = true;
 
-    const flash = document.createElement("div");
-    flash.className = "rg-flash";
-    envLayer.appendChild(flash);
+    // Si el entorno fue reconstruido, recuperamos la nube y el destello.
+    asegurarElementosTormenta();
 
+    // Solo se programa un ciclo de rayos.
     programarRayo();
   }
 
@@ -222,23 +247,33 @@
     instalarEstilos();
 
     if (typeof window.actualizarEntornoRealista !== "function") {
-      console.warn("Rayos: no se encontró actualizarEntornoRealista.");
+      console.warn(
+        "Rayos: no se encontró actualizarEntornoRealista."
+      );
       return;
     }
 
     const original = window.actualizarEntornoRealista;
 
     window.actualizarEntornoRealista = function (...args) {
-      original.apply(this, args);
+      const resultado = original.apply(this, args);
+
       actualizar(args[0]);
+
+      return resultado;
     };
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", conectar, { once: true });
+    document.addEventListener("DOMContentLoaded", conectar, {
+      once: true
+    });
   } else {
     conectar();
   }
 
-  window.RayosTormenta = { actualizar, limpiar };
+  window.RayosTormenta = {
+    actualizar,
+    limpiar
+  };
 })();
