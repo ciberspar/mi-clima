@@ -1004,7 +1004,7 @@ async function solicitarPermisoNotificacionesNativas() {
     alert('🔔 Push activado. Clima G vigilará tu ubicación y tus ciudades guardadas.');
   } catch (error) {
     console.error('Error al activar Push:', error);
-    alert('No se pudo activar Push: ' + (error.message || 'error desconocido') + '\nComprobá las variables VAPID y las funciones de Netlify.');
+    alert('No se pudo activar Push: ' + (error.message || 'error desconocido') + 'intentalo de nuevo mas tarde o comunicate en issues en github repo de ciberspar/mi-clima.');
   }
 }
 
@@ -1079,34 +1079,6 @@ let deferredInstallPrompt = null;
 let temaManual = null;
 
 // 🐢 FUNCION IMPERIAL DE BACO CON NOTIFICACIÓN NATIVA AUTOMÁTICA
-function actualizarDecretoBaco(tempC, weatherCode, uvIndex) {
-  const emojiEl = document.getElementById('baco-emoji');
-  const statusEl = document.getElementById('baco-status');
-  if (!emojiEl || !statusEl) return;
-
-  const esLluvia = [51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99].includes(weatherCode);
-
-  if (esLluvia) {
-    emojiEl.textContent = '🌧️🐢';
-    statusEl.textContent = 'Baco se resguardó en el caparazón. Repliegue táctico por lluvia.';
-  } else if (tempC >= 23 && uvIndex < 8) {
-    emojiEl.textContent = '☀️🐢';
-    statusEl.textContent = 'Día óptimo. Baco está tomando sol en el balcón a capacidad máxima.';
-  } else if (tempC < 15) {
-    emojiEl.textContent = '❄️🐢';
-    statusEl.textContent = 'Fresco en la zona. Baco declaró estado de ahorro de energía.';
-  } else if (uvIndex >= 8) {
-    emojiEl.textContent = '🕶️🐢';
-    statusEl.textContent = 'UV elevado. Baco exige sombra y agua fresca para todos.';
-  } else {
-    emojiEl.textContent = '🚶‍♂️🐢';
-    statusEl.textContent = 'Clima templado. Baco realiza la inspección de rutina del balcón.';
-  }
-
-  // Las alertas Push se envían desde el servidor cuando corresponda.
-  // El widget de Baco informa dentro de la aplicación, sin notificaciones
-  // locales automáticas ni mensajes de bienvenida no solicitados.
-}
 
 function actualizarGlobitoRojoPWA(tempC) {
   const tempEntera = convertirTemp(tempC);
