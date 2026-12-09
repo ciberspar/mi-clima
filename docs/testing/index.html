@@ -826,56 +826,7 @@
       </div>
     </div>
 
-<!-- VISTA 4: MAPA PROPIO DE CLIMA G -->
-<div class="body tab-panel" id="tab-mapa">
-
-  <div class="map-intro" style="margin:0 0 12px;">
-    <strong style="display:block;font-size:1rem;margin-bottom:4px;">🌍 Mapa meteorológico</strong>
-    <span style="font-size:.78rem;color:var(--muted);">
-      Explorá el mundo, compará las condiciones y consultá el pronóstico por hora.
-    </span>
-  </div>
-
-  <div class="map-controls">
-    <button class="map-btn active" data-layer="rain"
-      onclick="cambiarCapaMapa('rain', this)">
-      🌧️ Precipitación
-    </button>
-
-    <button class="map-btn" data-layer="temp"
-      onclick="cambiarCapaMapa('temp', this)">
-      🌡️ Temperatura
-    </button>
-
-    <button class="map-btn" data-layer="wind"
-      onclick="cambiarCapaMapa('wind', this)">
-      🌬️ Viento
-    </button>
-
-    <button class="map-btn" data-layer="air"
-      onclick="cambiarCapaMapa('air', this)">
-      🌫️ Calidad del aire
-    </button>
-
-    <button class="map-btn" data-layer="quakes"
-      onclick="cambiarCapaMapa('quakes', this)">
-      🌎 Sismos
-    </button>
-  </div>
-
-  <div id="map-container">
-    <div id="climag-map"></div>
-  </div>
-
-  <div style="font-size:.75rem;text-align:center;
-    color:var(--muted);margin-bottom:12px;font-weight:600;">
-    🌍 Explorá cualquier lugar del mundo y tocá el mapa para consultar su clima.
-  </div>
-  <div class="map-note">El mapa propio consume los datos que Clima G ya cargó para la ubicación activa. Los terremotos se consultan en USGS; las capas meteorológicas no incorporan proveedores nuevos desde este index.</div>
-
-</div>
-
-<!-- VISTA 5: RESUMEN METEOROLÓGICO -->
+<!-- VISTA 4: RESUMEN METEOROLÓGICO -->
 <div class="body tab-panel" id="tab-resumen">
   <section class="summary-card" aria-labelledby="summaryTitle">
     <h2 id="summaryTitle">Resumen del tiempo</h2>
