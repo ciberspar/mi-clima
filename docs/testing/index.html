@@ -1193,7 +1193,7 @@ function cambiarTab(tab) {
   });
 
   document.getElementById('tab-' + tab).classList.add('active');
-
+}
 
 async function cargarClima(lat, lon, nombreLugar, esGPS = false) {
   const solicitudId = ++solicitudClimaId;
@@ -1299,6 +1299,10 @@ async function consultarCalidadAire(lat, lon) {
     else if(aqi <= 40) { banner.style.background = '#ca8a04'; desc.textContent = '🟡 Moderada - Aceptable para la mayoría'; }
     else if(aqi <= 60) { banner.style.background = '#c2410c'; desc.textContent = '🟠 Regular - Personas sensibles deben cuidarse'; }
     else { banner.style.background = '#b91c1c'; desc.textContent = '🔴 Mala - Evitar actividades intensas afuera'; }
+  } catch (error) {
+    console.warn('No se pudo consultar la calidad del aire:', error);
+  }
+}
 
 function obtenerFavoritos() {
   try { return JSON.parse(localStorage.getItem('clima_favoritos')) || []; }
@@ -1414,7 +1418,7 @@ async function buscarSugerencias(texto) {
         return aInicio - bInicio || normalizar(a.name).localeCompare(normalizar(b.name), 'es');
       });
       if (resultados.length) {
-        box.innerHTML = resultados.map(item
+        box.innerHTML = resultados.map(item => {
           const nombreCompleto = [item.name, item.admin1, item.country].filter(Boolean).join(', ');
           return `<div class="sugerencia-item" role="button" tabindex="0" onclick="seleccionarSugerencia(${item.latitude}, ${item.longitude}, ${safeJsString(nombreCompleto)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();seleccionarSugerencia(${item.latitude}, ${item.longitude}, ${safeJsString(nombreCompleto)})}">📍 ${escapeHTML(nombreCompleto)}</div>`;
         }).join('');
