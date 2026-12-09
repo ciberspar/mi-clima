@@ -1,591 +1,412 @@
-
-/* =====================================================
-   CLIMA G — OPEN-METEO FAKE CONSOLE
-   Consola secreta de simulación.
-   Modifica únicamente los datos locales de Clima G.
-===================================================== */
-
 (() => {
-    "use strict";
+  "use strict";
 
-    const VERSION = "2.0";
-    const PASSWORD = "baco";
+  const PASSWORD = "baco";
+  const VERSION = "2.0.0";
 
-    let active = false;
-    let unlocked = false;
+  let terminalAbierta = false;
+  let snapshotClima = null;
 
-    let originalWeatherSnapshot = null;
-    let simulationWeather = null;
+  const comandos = [
+    "help", "temp", "humidity", "wind", "uv",
+    "pressure", "rain", "weather", "status",
+    "reset", "clear", "version"
+  ];
 
-    let panel;
-    let output;
-    let input;
-    let loginScreen;
-    let terminalScreen;
-    let passwordInput;
-    let loginMessage;
+  function escribir(texto) {
+    const salida = document.getElementById("clima-terminal-output");
+    if (!salida) return;
 
-    const simulated = {
-        temperature: null,
-        humidity: null,
-        wind: null,
-        uv: null,
-        pressure: null,
-        rain: null,
-        weather: null
+    salida.textContent += `${texto}\n`;
+    salida.scrollTop = salida.scrollHeight;
+  }
+
+  function obtenerDatos() {
+    if (typeof datosClimaGlobal !== "undefined") {
+      return datosClimaGlobal;
+    }
+    return null;
+  }
+
+  function actualizarDatos(cambios) {
+    const original = obtenerDatos();
+
+    if (!original) {
+      escribir("No se encontraron datos meteorológicos.");
+      return;
+    }
+
+    if (!snapshotClima) {
+      snapshotClima = JSON.parse(JSON.stringify(original));
+    }
+
+    const nuevos = {
+      ...original,
+      ...cambios
     };
 
-    const WEATHER_CODES = [
-        0, 1, 2, 3, 45, 48,
-        51, 53, 55, 56, 57,
-        61, 63, 65, 66, 67,
-        71, 73, 75, 77,
-        80, 81, 82, 85, 86,
-        95, 96, 99
-    ];
-
-    function print(message) {
-        if (!output) return;
-
-        output.textContent += message + "\n";
-        output.scrollTop = output.scrollHeight;
+    if (typeof renderWeather === "function") {
+      renderWeather(
+        nuevos,
+        typeof lugarActual !== "undefined" ? lugarActual : "Córdoba"
+      );
     }
 
-    function createTerminal() {
-        panel = document.createElement("div");
-        panel.id = "openMeteoFakeTerminal";
+    document.dispatchEvent(new CustomEvent("climag:simulation-update", {
+      detail: { data: nuevos }
+    }));
 
-        panel.style.cssText = `
-            position:fixed;
-            inset:6%;
-            z-index:999999;
-            background:#07120d;
-            color:#7cff9b;
-            border:1px solid #35c96b;
-            border-radius:14px;
-            padding:18px;
-            display:none;
-            flex-direction:column;
-            font-family:monospace;
-            box-shadow:0 0 40px #000c;
-            overflow:hidden;
-        `;
+    escribir("Datos simulados actualizados.");
+  }
 
-        panel.innerHTML = `
-            <style>
-                #openMeteoFakeTerminal button {
-                    background:#163b25;
-                    color:#9dffb0;
-                    border:1px solid #35c96b;
-                    border-radius:6px;
-                    padding:7px 12px;
-                    cursor:pointer;
-                    font-family:monospace;
-                }
-
-                #openMeteoFakeTerminal input {
-                    background:#10251a;
-                    color:#7cff9b;
-                    border:1px solid #35c96b;
-                    border-radius:5px;
-                    padding:10px;
-                    font-family:monospace;
-                    outline:none;
-                    min-width:0;
-                }
-
-                #openMeteoFakeTerminal input:focus {
-                    border-color:#a2ffb5;
-                    box-shadow:0 0 8px #35c96b66;
-                }
-
-                #omOutput {
-                    flex:1;
-                    overflow:auto;
-                    white-space:pre-wrap;
-                    overflow-wrap:anywhere;
-                    line-height:1.5;
-                    margin:15px 0;
-                }
-
-                @media(max-width:600px) {
-                    #openMeteoFakeTerminal {
-                        inset:3%;
-                        padding:12px;
-                    }
-                }
-            </style>
-
-            <div style="
-                display:flex;
-                justify-content:space-between;
-                align-items:center;
-                gap:10px;
-            ">
-                <strong>🐢 OPEN-METEO FAKE API v${VERSION}</strong>
-                <button id="omClose">Cerrar ✕</button>
-            </div>
-
-            <div style="color:#91a99a;margin-top:8px;font-size:12px">
-                CLIMA G LABORATORY — SIMULACIÓN LOCAL
-            </div>
-
-            <div id="omLogin" style="
-                flex:1;
-                display:flex;
-                flex-direction:column;
-                justify-content:center;
-                align-items:center;
-                gap:15px;
-                text-align:center;
-            ">
-                <div style="font-size:42px">🔐</div>
-
-                <strong style="font-size:20px">
-                    Acceso al laboratorio
-                </strong>
-
-                <div style="color:#91a99a">
-                    Introducí la contraseña para continuar.
-                </div>
-
-                <input
-                    id="omPassword"
-                    type="password"
-                    placeholder="Contraseña..."
-                    autocomplete="off"
-                    style="width:min(100%,300px);text-align:center"
-                >
-
-                <button id="omLoginButton">
-                    Desbloquear consola
-                </button>
-
-                <div id="omLoginMessage"
-                    style="color:#ff8c8c;min-height:20px">
-                </div>
-
-                <small style="color:#637b6b">
-                    CLIMA G — ACCESO RESTRINGIDO
-                </small>
-            </div>
-
-            <div id="omTerminal" style="
-                flex:1;
-                display:none;
-                flex-direction:column;
-                min-height:0;
-            ">
-                <div style="color:#91a99a;margin-top:12px">
-                    Local simulation environment — Clima G
-                </div>
-
-                <pre id="omOutput"></pre>
-
-                <div style="
-                    display:flex;
-                    align-items:center;
-                    gap:8px;
-                ">
-                    <span style="white-space:nowrap">
-                        baco@climag:~$
-                    </span>
-
-                    <input
-                        id="omInput"
-                        autocomplete="off"
-                        spellcheck="false"
-                        placeholder="Escribí help..."
-                        style="flex:1"
-                    >
-                </div>
-            </div>
-        `;
-
-        document.body.appendChild(panel);
-
-        output = panel.querySelector("#omOutput");
-        input = panel.querySelector("#omInput");
-
-        loginScreen = panel.querySelector("#omLogin");
-        terminalScreen = panel.querySelector("#omTerminal");
-        passwordInput = panel.querySelector("#omPassword");
-        loginMessage = panel.querySelector("#omLoginMessage");
-
-        panel.querySelector("#omClose").onclick = closeTerminal;
-        panel.querySelector("#omLoginButton").onclick = checkPassword;
-
-        passwordInput.addEventListener("keydown", event => {
-            if (event.key === "Enter") {
-                checkPassword();
-            }
-        });
-
-        input.addEventListener("keydown", event => {
-            if (event.key === "Enter") {
-                execute(input.value);
-                input.value = "";
-            }
-        });
+  function detenerEfectos() {
+    if (window.ClimaEntorno) {
+      window.ClimaEntorno.detener();
     }
 
-    function openTerminal() {
-        if (!panel) createTerminal();
+    document.dispatchEvent(new Event("climag:simulation-reset"));
+  }
 
-        unlocked = false;
+  function ayuda() {
+    escribir(`
+COMANDOS CLIMA G
 
-        loginScreen.style.display = "flex";
-        terminalScreen.style.display = "none";
+help       Mostrar comandos
+temp       Consultar temperatura
+humidity   Consultar humedad
+wind       Consultar viento
+uv         Consultar índice UV
+pressure   Consultar presión
+rain       Consultar lluvia
+weather    Consultar estado
+status     Estado de la terminal
+reset      Restaurar datos originales
+clear      Limpiar terminal
+version    Versión
 
-        passwordInput.value = "";
-        loginMessage.textContent = "";
+DESASTRES NATURALES SIMULADOS
 
-        panel.style.display = "flex";
-        passwordInput.focus();
+dn help
+dn terremoto
+dn sismo 9.0
+dn volcan
+dn inundacion
+dn tornado
+dn tsunami
+dn granizo
+dn stop
+
+IMPORTANTE:
+Los comandos dn son simulaciones visuales.
+No representan alertas ni eventos reales.
+`);
+  }
+
+  function ejecutarDN(argumentos) {
+    const accion = argumentos[0];
+    const intensidad = Number(argumentos[1]) || 5;
+
+    if (!window.ClimaEntorno) {
+      escribir("El módulo clima-entorno.js no está cargado.");
+      return;
     }
 
-    function closeTerminal() {
-        if (!panel) return;
+    switch (accion) {
+      case "help":
+        escribir(`
+DN - SIMULACIONES
 
-        panel.style.display = "none";
-        unlocked = false;
+dn terremoto
+dn sismo 9.0
+dn volcan
+dn inundacion
+dn tornado
+dn tsunami
+dn granizo
+dn stop
+`);
+        break;
+
+      case "terremoto":
+      case "sismo":
+        window.ClimaEntorno.activar("terremoto", intensidad);
+        escribir("Simulación de terremoto activada.");
+        break;
+
+      case "volcan":
+        window.ClimaEntorno.activar("volcan");
+        escribir("Simulación volcánica activada.");
+        break;
+
+      case "inundacion":
+        window.ClimaEntorno.activar("inundacion");
+        escribir("Simulación de inundación activada.");
+        break;
+
+      case "tornado":
+        window.ClimaEntorno.activar("tornado");
+        escribir("Simulación de tornado activada.");
+        break;
+
+      case "tsunami":
+        window.ClimaEntorno.activar("tsunami");
+        escribir("Simulación de tsunami activada.");
+        break;
+
+      case "granizo":
+        window.ClimaEntorno.activar("granizo");
+        escribir("Simulación de granizo activada.");
+        break;
+
+      case "stop":
+        detenerEfectos();
+        escribir("Simulaciones detenidas.");
+        break;
+
+      default:
+        escribir("Comando DN desconocido. Escribí dn help.");
+    }
+  }
+
+  function ejecutar(comando) {
+    const partes = comando.trim().toLowerCase().split(/\s+/);
+    const nombre = partes[0];
+
+    if (!nombre) return;
+
+    if (nombre === "dn") {
+      ejecutarDN(partes.slice(1));
+      return;
     }
 
-    function checkPassword() {
-        if (passwordInput.value === PASSWORD) {
-            unlocked = true;
+    const datos = obtenerDatos();
 
-            loginScreen.style.display = "none";
-            terminalScreen.style.display = "flex";
+    switch (nombre) {
+      case "help":
+        ayuda();
+        break;
 
-            output.textContent = "";
+      case "temp":
+        escribir(`Temperatura: ${datos?.temperature_2m ?? "Sin datos"} °C`);
+        break;
 
-            print("OPEN-METEO FAKE API v" + VERSION);
-            print("Conexión establecida con Clima G.");
-            print("Modo: SIMULACIÓN LOCAL.");
-            print("Escribí help para ver los comandos.");
-            print("----------------------------------------");
+      case "humidity":
+        escribir(`Humedad: ${datos?.relative_humidity_2m ?? "Sin datos"} %`);
+        break;
 
-            input.focus();
-        } else {
-            loginMessage.textContent = "Contraseña incorrecta.";
-            passwordInput.value = "";
-            passwordInput.focus();
+      case "wind":
+        escribir(`Viento: ${datos?.wind_speed_10m ?? "Sin datos"} km/h`);
+        break;
+
+      case "uv":
+        escribir(`Índice UV: ${datos?.uv_index ?? "Sin datos"}`);
+        break;
+
+      case "pressure":
+        escribir(`Presión: ${datos?.surface_pressure ?? "Sin datos"} hPa`);
+        break;
+
+      case "rain":
+        escribir(`Precipitación: ${datos?.precipitation ?? "Sin datos"} mm`);
+        break;
+
+      case "weather":
+        escribir(`Estado meteorológico: ${datos?.weather_code ?? "Sin datos"}`);
+        break;
+
+      case "status":
+        escribir("Clima G Terminal: activa.");
+        break;
+
+      case "version":
+        escribir(`Clima G Terminal v${VERSION}`);
+        break;
+
+      case "clear":
+        document.getElementById("clima-terminal-output").textContent = "";
+        break;
+
+      case "reset":
+        if (snapshotClima && typeof renderWeather === "function") {
+          renderWeather(
+            snapshotClima,
+            typeof lugarActual !== "undefined" ? lugarActual : "Córdoba"
+          );
         }
+        detenerEfectos();
+        escribir("Datos y simulaciones restaurados.");
+        break;
+
+      default:
+        escribir("Comando desconocido. Escribí help.");
     }
+  }
 
-    function getTodayIndex(data) {
-        const daily = data.daily;
-        const currentDate = data.current.time.slice(0, 10);
+  function crearTerminal() {
+    if (document.getElementById("clima-terminal")) return;
 
-        let index = daily.time.indexOf(currentDate);
+    const terminal = document.createElement("div");
+    terminal.id = "clima-terminal";
 
-        if (index === -1 && daily.time.length > 1) {
-            index = 1;
-        }
+    terminal.innerHTML = `
+      <div class="clima-terminal-window">
+        <div class="clima-terminal-header">
+          <span>CLIMA G TERMINAL</span>
+          <button id="clima-terminal-close">×</button>
+        </div>
+        <div id="clima-terminal-output">
+          CLIMA G TERMINAL v${VERSION}
+          Escribí help para comenzar.
+        </div>
+        <div class="clima-terminal-input">
+          <span>></span>
+          <input id="clima-terminal-command"
+                 type="text"
+                 autocomplete="off"
+                 placeholder="Escribí un comando...">
+        </div>
+      </div>
+    `;
 
-        return Math.max(0, index);
-    }
+    const estilo = document.createElement("style");
+    estilo.textContent = `
+      #clima-terminal {
+        position: fixed;
+        inset: 0;
+        z-index: 999999;
+        background: rgba(0,0,0,.65);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        font-family: monospace;
+      }
 
-    function setValue(key, value, unit) {
-        const number = Number(value);
+      .clima-terminal-window {
+        width: min(650px, 92vw);
+        height: min(440px, 80vh);
+        background: #101810;
+        color: #8cff9b;
+        border: 1px solid #43c95b;
+        border-radius: 10px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        box-shadow: 0 0 30px #000;
+      }
 
-        if (value === undefined || value === "" || !Number.isFinite(number)) {
-            print("ERROR: valor inválido.");
-            return;
-        }
+      .clima-terminal-header {
+        padding: 12px;
+        background: #19351d;
+        display: flex;
+        justify-content: space-between;
+      }
 
-        if (typeof datosClimaGlobal === "undefined" || !datosClimaGlobal) {
-            print("ERROR: Clima G todavía no cargó los datos.");
-            return;
-        }
+      #clima-terminal-close {
+        background: transparent;
+        color: white;
+        border: 0;
+        font-size: 22px;
+        cursor: pointer;
+      }
 
-        if (key === "weather") {
-            if (!WEATHER_CODES.includes(number)) {
-                print("ERROR: código meteorológico desconocido.");
-                print("Ejemplo: weather 95");
-                return;
-            }
-        }
+      #clima-terminal-output {
+        flex: 1;
+        padding: 15px;
+        overflow-y: auto;
+        white-space: pre-wrap;
+        line-height: 1.5;
+      }
 
-        if (!originalWeatherSnapshot) {
-            originalWeatherSnapshot = JSON.parse(
-                JSON.stringify(datosClimaGlobal)
-            );
+      .clima-terminal-input {
+        display: flex;
+        padding: 12px;
+        gap: 10px;
+        border-top: 1px solid #315b38;
+      }
 
-            simulationWeather = JSON.parse(
-                JSON.stringify(originalWeatherSnapshot)
-            );
-        }
+      #clima-terminal-command {
+        flex: 1;
+        background: transparent;
+        color: #8cff9b;
+        border: 0;
+        outline: none;
+        font-family: monospace;
+      }
+    `;
 
-        const data = JSON.parse(
-            JSON.stringify(simulationWeather)
-        );
+    document.head.appendChild(estilo);
+    document.body.appendChild(terminal);
 
-        const c = data.current;
-        const d = data.daily;
-        const today = getTodayIndex(data);
+    const entrada = terminal.querySelector("#clima-terminal-command");
 
-        switch (key) {
-            case "temperature": {
-                const difference = number - c.temperature_2m;
-
-                c.temperature_2m = number;
-                c.apparent_temperature = number;
-
-                d.temperature_2m_max[today] += difference;
-                d.temperature_2m_min[today] += difference;
-                break;
-            }
-
-            case "humidity":
-                c.relative_humidity_2m = number;
-                break;
-
-            case "wind":
-                c.wind_speed_10m = number;
-                break;
-
-            case "pressure":
-                c.surface_pressure = number;
-                break;
-
-            case "uv":
-                d.uv_index_max[today] = number;
-                break;
-
-            case "rain":
-                d.precipitation_sum[today] = number;
-                break;
-
-            case "weather":
-                c.weather_code = number;
-                d.weather_code[today] = number;
-                break;
-        }
-
-        simulationWeather = data;
-        datosClimaGlobal = data;
-
-        simulated[key] = number;
-        active = true;
-
-        const placeElement = document.getElementById("place");
-        const placeName = placeElement
-            ? placeElement.textContent
-            : "Ubicación actual";
-
-        if (typeof renderWeather === "function") {
-            renderWeather(data, placeName);
-        } else {
-            print("AVISO: no se encontró renderWeather().");
-        }
-
-        window.dispatchEvent(
-            new CustomEvent("climag:simulation-update", {
-                detail: {
-                    ...simulated,
-                    key,
-                    value: number
-                }
-            })
-        );
-
-        print(`200 OK — ${key}: ${number}${unit}`);
-        print("Clima G actualizado con datos simulados.");
-    }
-
-    const commands = {
-        help() {
-            print(`
-OPEN-METEO FAKE API — COMANDOS
-
-help                 Mostrar esta ayuda
-
-temp 40              Cambiar temperatura
-humidity 30          Cambiar humedad
-wind 25              Cambiar velocidad del viento
-uv 9                 Cambiar índice UV
-pressure 1005        Cambiar presión atmosférica
-rain 12              Cambiar precipitación
-weather 95           Cambiar código meteorológico
-
-status               Ver modificaciones realizadas
-reset                Restaurar datos originales
-clear                Limpiar terminal
-version              Mostrar versión
-
-CÓDIGOS METEOROLÓGICOS
-
-0   Despejado
-1   Mayormente despejado
-2   Parcialmente nublado
-3   Nublado
-45  Niebla
-61  Lluvia ligera
-63  Lluvia moderada
-65  Lluvia intensa
-71  Nieve ligera
-80  Chaparrones
-95  Tormenta
-96  Tormenta con granizo ligero
-99  Tormenta con granizo fuerte
-
-Ejemplo:
-temp 40
-uv 12
-weather 95
-
-¡Experimentá con Clima G!
-            `);
-        },
-
-        temp(value) {
-            setValue("temperature", value, " °C");
-        },
-
-        humidity(value) {
-            setValue("humidity", value, " %");
-        },
-
-        wind(value) {
-            setValue("wind", value, " km/h");
-        },
-
-        uv(value) {
-            setValue("uv", value, "");
-        },
-
-        pressure(value) {
-            setValue("pressure", value, " hPa");
-        },
-
-        rain(value) {
-            setValue("rain", value, " mm");
-        },
-
-        weather(value) {
-            setValue("weather", value, "");
-        },
-
-        status() {
-            print("OPEN-METEO RESPONSE:");
-            print(JSON.stringify(simulated, null, 2));
-            print(active ? "SIMULACIÓN ACTIVA" : "SIN MODIFICACIONES");
-        },
-
-        version() {
-            print("Open-Meteo Fake API v" + VERSION);
-            print("Clima G Laboratory");
-            print("Modo de funcionamiento: local");
-        },
-
-        reset() {
-            if (originalWeatherSnapshot) {
-                datosClimaGlobal = JSON.parse(
-                    JSON.stringify(originalWeatherSnapshot)
-                );
-
-                const placeElement = document.getElementById("place");
-                const placeName = placeElement
-                    ? placeElement.textContent
-                    : "Ubicación actual";
-
-                if (typeof renderWeather === "function") {
-                    renderWeather(datosClimaGlobal, placeName);
-                }
-            }
-
-            originalWeatherSnapshot = null;
-            simulationWeather = null;
-
-            Object.keys(simulated).forEach(key => {
-                simulated[key] = null;
-            });
-
-            active = false;
-
-            window.dispatchEvent(
-                new CustomEvent("climag:simulation-reset")
-            );
-
-            print("SIMULACIÓN DESACTIVADA.");
-            print("Datos meteorológicos restaurados.");
-        },
-
-        clear() {
-            output.textContent = "";
-        }
-    };
-
-    function execute(commandLine) {
-        const parts = commandLine.trim().split(/\s+/);
-        const command = parts.shift()?.toLowerCase();
-
-        if (!command) return;
-
-        print("> " + commandLine);
-
-        if (!commands[command]) {
-            print("Comando desconocido. Escribí help.");
-            return;
-        }
-
-        commands[command](parts[0]);
-    }
-
-    // PC: cinco espacios rápidos.
-    let spaces = [];
-
-    document.addEventListener("keydown", event => {
-        if (
-            event.code !== "Space" ||
-            event.repeat ||
-            event.target.matches("input, textarea, select")
-        ) return;
-
-        spaces.push(Date.now());
-        spaces = spaces.filter(time => Date.now() - time < 1800);
-
-        if (spaces.length >= 5) {
-            spaces = [];
-            openTerminal();
-        }
+    entrada.addEventListener("keydown", event => {
+      if (event.key === "Enter") {
+        const valor = entrada.value;
+        escribir("> " + valor);
+        ejecutar(valor);
+        entrada.value = "";
+      }
     });
 
-    // MÓVIL: diez toques rápidos sobre Baco.
-    let bacoTaps = [];
-    let lastTap = 0;
+    terminal.querySelector("#clima-terminal-close").onclick = cerrarTerminal;
+  }
 
-    document.addEventListener("pointerup", event => {
-        if (event.pointerType !== "touch") return;
+  function abrirTerminal() {
+    crearTerminal();
+    terminalAbierta = true;
 
-        const baco = event.target.closest(
-            "#baco-emoji, #baco-walker"
-        );
+    const terminal = document.getElementById("clima-terminal");
+    terminal.style.display = "flex";
 
-        if (!baco) return;
+    document.getElementById("clima-terminal-command").focus();
+  }
 
-        const now = Date.now();
+  function cerrarTerminal() {
+    terminalAbierta = false;
+    const terminal = document.getElementById("clima-terminal");
+    if (terminal) terminal.style.display = "none";
+  }
 
-        if (now - lastTap > 4000) {
-            bacoTaps = [];
-        }
+  let espacios = 0;
+  let ultimoEspacio = 0;
 
-        lastTap = now;
-        bacoTaps.push(now);
+  document.addEventListener("keydown", event => {
+    if (event.code !== "Space") return;
 
-        if (bacoTaps.length >= 10) {
-            bacoTaps = [];
-            openTerminal();
-        }
-    });
+    const ahora = Date.now();
 
-    window.ClimaGOpenMeteoFake = {
-        open: openTerminal,
-        close: closeTerminal,
-        getData: () => ({ ...simulated }),
-        isActive: () => active
-    };
+    if (ahora - ultimoEspacio > 1000) espacios = 0;
+
+    espacios++;
+    ultimoEspacio = ahora;
+
+    if (espacios >= 5) {
+      espacios = 0;
+      abrirTerminal();
+    }
+  });
+
+  let toquesBaco = 0;
+  let ultimoToque = 0;
+
+  document.addEventListener("click", event => {
+    if (!event.target.closest("#baco-walker, #baco-emoji")) return;
+
+    const ahora = Date.now();
+
+    if (ahora - ultimoToque > 2000) toquesBaco = 0;
+
+    toquesBaco++;
+    ultimoToque = ahora;
+
+    if (toquesBaco >= 10) {
+      toquesBaco = 0;
+      abrirTerminal();
+    }
+  });
+
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") cerrarTerminal();
+  });
 
 })();
