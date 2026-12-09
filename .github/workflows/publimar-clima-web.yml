@@ -1,0 +1,78 @@
+
+name: Publicar cambios de Clima G web
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  preparar-publicacion:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Comparar laboratorio con web normal
+        id: cambios
+        shell: bash
+        run: |
+          git fetch origin main
+
+          mkdir -p /tmp/climag-publicacion
+
+          git diff --name-only \
+            --diff-filter=ACMRT \
+            origin/main...HEAD \
+            -- docs/testing/ > /tmp/climag-archivos.txt
+
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+
+            relative="${file#docs/testing/}"
+            destination="docs/$relative"
+
+            mkdir -p "$(dirname "$destination")"
+            cp "$file" "$destination"
+
+            echo "Preparado: $destination"
+          done < /tmp/climag-archivos.txt
+
+          if [ -s /tmp/climag-archivos.txt ]; then
+            echo "hay_cambios=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "hay_cambios=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Crear propuesta de publicación
+        if: steps.cambios.outputs.hay_cambios == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          base: main
+          branch: publicar/climag-testing
+          delete-branch: false
+          title: "Publicar cambios de Clima G web"
+          body: |
+            ## Propuesta de publicación
+
+            Esta propuesta contiene únicamente archivos nuevos o
+            modificados de docs/testing/.
+
+            - No se publicaron cambios automáticamente.
+            - Los archivos eliminados no se borran.
+            - Revisar los cambios antes de fusionar.
+
+            La publicación requiere aprobación manual.
+          commit-message: "Publicar cambios aprobados de Clima G"
+          add-paths: |
+            docs/**
+
+      - name: Sin cambios
+        if: steps.cambios.outputs.hay_cambios == 'false'
+        run: echo "No hay archivos nuevos ni modificados para publicar."
