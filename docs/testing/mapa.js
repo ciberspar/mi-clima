@@ -1,7 +1,7 @@
 
 /* ============================================================
    CLIMA G — MAPA METEOROLÓGICO
-   Leaflet + Leaflet.heat + Open-Meteo + USGS + OpenStreetMap
+   Leaflet + Leaflet.heat + Open-Meteo + USGS + CARTO
    ============================================================ */
 
 (() => {
@@ -321,17 +321,66 @@
         box-shadow:0 2px 9px rgba(0,0,0,.3);
       }
 
+      /* Ventanas emergentes */
+
       .leaflet-popup-content-wrapper {
-        border-radius:14px;
+        border-radius:16px;
+        box-shadow:0 10px 30px rgba(20,40,60,.18);
+      }
+
+      .leaflet-popup-content {
+        margin:13px 16px;
+        line-height:1.55;
+        font-size:12px;
+      }
+
+      .leaflet-popup-tip {
+        box-shadow:0 4px 10px rgba(20,40,60,.10);
+      }
+
+      /* Controles de zoom */
+
+      .leaflet-control-zoom {
+        border:0 !important;
+        border-radius:13px !important;
+        overflow:hidden;
+        box-shadow:0 3px 14px rgba(20,40,60,.20) !important;
       }
 
       .leaflet-control-zoom a {
-        color:#26394b !important;
+        width:38px !important;
+        height:38px !important;
+        line-height:38px !important;
+        border:0 !important;
+        background:rgba(255,255,255,.95) !important;
+        color:#243b53 !important;
+      }
+
+      .leaflet-control-attribution {
+        background:rgba(255,255,255,.86) !important;
+        border-radius:8px 0 0 0;
+        font-size:9px !important;
+      }
+
+      .leaflet-container {
+        font-family:inherit;
+        outline:none;
+      }
+
+      .leaflet-marker-icon,
+      .leaflet-marker-shadow {
+        user-select:none;
       }
 
       @media(max-width:480px) {
         #climag-map { min-height:360px; }
         #climag-timeline { padding:12px; }
+
+        .leaflet-control-zoom a {
+          width:36px !important;
+          height:36px !important;
+          line-height:36px !important;
+        }
       }
     `;
 
@@ -358,22 +407,41 @@
     }
 
     let locationInfo = $('climag-location-info');
+
     if (!locationInfo) {
       locationInfo = document.createElement('section');
       locationInfo.id = 'climag-location-info';
+
       locationInfo.innerHTML = `
         <h3 id="climag-location-title">🌍 Explorá el mundo</h3>
+
         <div class="climag-location-sub" id="climag-location-coords">
           Tocá cualquier punto del mapa para consultar el clima de ese lugar.
         </div>
+
         <div class="climag-location-grid" id="climag-location-values">
-          <div class="climag-location-stat">Temperatura<strong>--</strong></div>
-          <div class="climag-location-stat">Sensación térmica<strong>--</strong></div>
-          <div class="climag-location-stat">Humedad<strong>--</strong></div>
-          <div class="climag-location-stat">Viento<strong>--</strong></div>
+          <div class="climag-location-stat">
+            Temperatura<strong>--</strong>
+          </div>
+
+          <div class="climag-location-stat">
+            Sensación térmica<strong>--</strong>
+          </div>
+
+          <div class="climag-location-stat">
+            Humedad<strong>--</strong>
+          </div>
+
+          <div class="climag-location-stat">
+            Viento<strong>--</strong>
+          </div>
         </div>
       `;
-      container.parentNode.insertBefore(locationInfo, container.nextSibling);
+
+      container.parentNode.insertBefore(
+        locationInfo,
+        container.nextSibling
+      );
     }
 
     let timeline = $('climag-timeline');
@@ -385,20 +453,31 @@
       timeline.innerHTML = `
         <div id="climag-topline">
           <div>
-            <div style="font-size:.7rem;font-weight:700;
-              color:var(--muted,#7d8997);">
+            <div style="
+              font-size:.7rem;
+              font-weight:700;
+              color:var(--muted,#7d8997);
+            ">
               PRONÓSTICO POR HORA
             </div>
+
             <div id="climag-hour">Cargando...</div>
           </div>
+
           <button id="climag-play" type="button">
             ▶ Reproducir
           </button>
         </div>
 
-        <input id="climag-slider" type="range"
-          min="0" max="23" value="0" step="1"
-          aria-label="Hora del pronóstico">
+        <input
+          id="climag-slider"
+          type="range"
+          min="0"
+          max="23"
+          value="0"
+          step="1"
+          aria-label="Hora del pronóstico"
+        >
 
         <div id="climag-time-labels">
           <span id="climag-start">--:--</span>
@@ -411,7 +490,9 @@
           <span id="climag-legend-max">Alto</span>
         </div>
 
-        <div id="climag-status">Preparando mapa...</div>
+        <div id="climag-status">
+          Preparando mapa...
+        </div>
       `;
 
       container.parentNode.insertBefore(timeline, container);
@@ -425,7 +506,9 @@
       });
 
       $('climag-play').addEventListener('click', () => {
-        state.playing ? stopAnimation() : startAnimation();
+        state.playing
+          ? stopAnimation()
+          : startAnimation();
       });
 
       timeline.dataset.bound = 'true';
@@ -434,6 +517,7 @@
 
   function setStatus(message, error = false) {
     const element = $('climag-status');
+
     if (!element) return;
 
     element.textContent = message;
@@ -450,25 +534,35 @@
     if (layer === 'rain') {
       bar.style.background =
         'linear-gradient(90deg,#d7f4ff,#83d8f5,#3eafe9,#3479df,#6653cb,#a44bb9)';
+
       min.textContent = 'Ligera';
       max.textContent = 'Intensa';
+
     } else if (layer === 'temp') {
       bar.style.background =
         'linear-gradient(90deg,#4777d9,#56b7e7,#55c69b,#d5d65d,#eea04e,#d9505d)';
+
       min.textContent = 'Frío';
       max.textContent = 'Calor';
+
     } else if (layer === 'wind') {
       bar.style.background =
         'linear-gradient(90deg,#65d4b2,#4bbbc8,#568edc,#8d72d1,#d95d91)';
+
       min.textContent = 'Suave';
       max.textContent = 'Fuerte';
+
     } else if (layer === 'air') {
       bar.style.background =
         'linear-gradient(90deg,#58bd8b,#a6c95e,#e2ca5d,#e99a52,#d85d62)';
+
       min.textContent = 'Buena';
       max.textContent = 'Mala';
+
     } else {
-      bar.style.background = 'linear-gradient(90deg,#e2bd58,#dc7a4c,#d85d62)';
+      bar.style.background =
+        'linear-gradient(90deg,#e2bd58,#dc7a4c,#d85d62)';
+
       min.textContent = 'Menor';
       max.textContent = 'Mayor';
     }
@@ -481,18 +575,19 @@
   function createMap() {
     if (state.map) return;
 
-    const center = getCenter();
-
     state.map = L.map('climag-map', {
       zoomControl: true,
       preferCanvas: true
     }).setView([15, 0], 2);
 
+    // CARTO Voyager: mapa claro y moderno.
     L.tileLayer(
-      'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+      'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
       {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap contributors'
+        subdomains: 'abcd',
+        maxZoom: 20,
+        attribution:
+          '&copy; OpenStreetMap contributors &copy; CARTO'
       }
     ).addTo(state.map);
 
@@ -503,7 +598,10 @@
     state.layers[state.currentLayer].addTo(state.map);
 
     state.map.on('click', event => {
-      selectMapLocation(event.latlng.lat, event.latlng.lng);
+      selectMapLocation(
+        event.latlng.lat,
+        event.latlng.lng
+      );
     });
   }
 
@@ -512,7 +610,9 @@
   // ------------------------------------------------------------
 
   async function fetchJSON(url) {
-    const response = await fetch(url, { cache: 'no-store' });
+    const response = await fetch(url, {
+      cache: 'no-store'
+    });
 
     if (!response.ok) {
       throw new Error('Error HTTP ' + response.status);
@@ -562,6 +662,7 @@
     for (let hour = 0; hour < hours; hour++) {
       state.forecast.push({
         time: first.hourly.time[hour],
+
         points: points.map((point, index) => {
           const item = itemAt(data, index);
           const hourly = item?.hourly || {};
@@ -596,14 +697,17 @@
 
   function formatTime(value) {
     const part = String(value).split('T')[1];
+
     return part ? part.slice(0, 5) : '--:--';
   }
 
   function formatDate(value) {
     const parts = String(value).split('T');
+
     if (parts.length < 2) return value;
 
     const date = parts[0].split('-');
+
     return `${date[2]}/${date[1]} · ${parts[1].slice(0, 5)}`;
   }
 
@@ -613,6 +717,7 @@
 
   function drawHeatLayer(name, points, maximum) {
     const layer = state.layers[name];
+
     layer.clearLayers();
 
     const heatPoints = points
@@ -672,6 +777,7 @@
 
   function drawForecast() {
     const frame = state.forecast[state.selectedHour];
+
     if (!frame) return;
 
     const name = state.currentLayer;
@@ -686,15 +792,20 @@
       if (name === 'rain') {
         value = point.precipitation;
         maximum = 15;
+
       } else if (name === 'temp') {
         value = point.temperature;
         maximum = 40;
+
       } else {
         value = point.wind;
         maximum = 60;
       }
 
-      return { ...point, value };
+      return {
+        ...point,
+        value
+      };
     });
 
     drawHeatLayer(name, points, maximum);
@@ -869,6 +980,7 @@
       96: 'Tormenta con granizo ligero',
       99: 'Tormenta con granizo fuerte'
     };
+
     return descriptions[Number(code)] || 'Estado no disponible';
   }
 
@@ -894,7 +1006,10 @@
       state.map.removeLayer(state.selectedMarker);
     }
 
-    state.selectedMarker = L.marker([lat, lon], { title: 'Ubicación seleccionada' })
+    state.selectedMarker = L.marker(
+      [lat, lon],
+      { title: 'Ubicación seleccionada' }
+    )
       .addTo(state.map)
       .bindPopup('Consultando el clima de este lugar...')
       .openPopup();
@@ -903,14 +1018,30 @@
     const coords = $('climag-location-coords');
     const values = $('climag-location-values');
 
-    if (title) title.textContent = '📍 Consultando ubicación...';
-    if (coords) coords.textContent = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-    if (values) values.innerHTML = `
-      <div class="climag-location-stat">Temperatura<strong>Consultando...</strong></div>
-      <div class="climag-location-stat">Sensación térmica<strong>--</strong></div>
-      <div class="climag-location-stat">Humedad<strong>--</strong></div>
-      <div class="climag-location-stat">Viento<strong>--</strong></div>
-    `;
+    if (title) {
+      title.textContent = '📍 Consultando ubicación...';
+    }
+
+    if (coords) {
+      coords.textContent = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+    }
+
+    if (values) {
+      values.innerHTML = `
+        <div class="climag-location-stat">
+          Temperatura<strong>Consultando...</strong>
+        </div>
+        <div class="climag-location-stat">
+          Sensación térmica<strong>--</strong>
+        </div>
+        <div class="climag-location-stat">
+          Humedad<strong>--</strong>
+        </div>
+        <div class="climag-location-stat">
+          Viento<strong>--</strong>
+        </div>
+      `;
+    }
 
     setStatus('Consultando el clima de la ubicación seleccionada...');
 
@@ -938,11 +1069,17 @@
 
       const current = weather.current || {};
       const place = placeData.results?.[0];
+
       const placeName = place
-        ? [place.name, place.admin1, place.country].filter(Boolean).join(', ')
+        ? [place.name, place.admin1, place.country]
+            .filter(Boolean)
+            .join(', ')
         : 'Ubicación sin nombre';
 
-      if (title) title.textContent = '📍 ' + placeName;
+      if (title) {
+        title.textContent = '📍 ' + placeName;
+      }
+
       if (coords) {
         coords.textContent =
           `${lat.toFixed(4)}, ${lon.toFixed(4)} · Datos meteorológicos actuales`;
@@ -950,56 +1087,137 @@
 
       if (values) {
         values.innerHTML = `
-          <div class="climag-location-stat">🌡️ Temperatura
-            <strong>${Number.isFinite(current.temperature_2m) ? current.temperature_2m + ' °C' : '--'}</strong>
+          <div class="climag-location-stat">
+            🌡️ Temperatura
+            <strong>
+              ${Number.isFinite(current.temperature_2m)
+                ? current.temperature_2m + ' °C'
+                : '--'}
+            </strong>
           </div>
-          <div class="climag-location-stat">🤔 Sensación térmica
-            <strong>${Number.isFinite(current.apparent_temperature) ? current.apparent_temperature + ' °C' : '--'}</strong>
+
+          <div class="climag-location-stat">
+            🤔 Sensación térmica
+            <strong>
+              ${Number.isFinite(current.apparent_temperature)
+                ? current.apparent_temperature + ' °C'
+                : '--'}
+            </strong>
           </div>
-          <div class="climag-location-stat">💧 Humedad
-            <strong>${Number.isFinite(current.relative_humidity_2m) ? current.relative_humidity_2m + '%' : '--'}</strong>
+
+          <div class="climag-location-stat">
+            💧 Humedad
+            <strong>
+              ${Number.isFinite(current.relative_humidity_2m)
+                ? current.relative_humidity_2m + '%'
+                : '--'}
+            </strong>
           </div>
-          <div class="climag-location-stat">🌬️ Viento
-            <strong>${Number.isFinite(current.wind_speed_10m) ? current.wind_speed_10m + ' km/h' : '--'}</strong>
+
+          <div class="climag-location-stat">
+            🌬️ Viento
+            <strong>
+              ${Number.isFinite(current.wind_speed_10m)
+                ? current.wind_speed_10m + ' km/h'
+                : '--'}
+            </strong>
           </div>
-          <div class="climag-location-stat">🌧️ Precipitación
-            <strong>${Number.isFinite(current.precipitation) ? current.precipitation + ' mm' : '--'}</strong>
+
+          <div class="climag-location-stat">
+            🌧️ Precipitación
+            <strong>
+              ${Number.isFinite(current.precipitation)
+                ? current.precipitation + ' mm'
+                : '--'}
+            </strong>
           </div>
-          <div class="climag-location-stat">☀️ Índice UV
-            <strong>${Number.isFinite(current.uv_index) ? current.uv_index : '--'}</strong>
+
+          <div class="climag-location-stat">
+            ☀️ Índice UV
+            <strong>
+              ${Number.isFinite(current.uv_index)
+                ? current.uv_index
+                : '--'}
+            </strong>
           </div>
-          <div class="climag-location-stat">🧭 Presión
-            <strong>${Number.isFinite(current.pressure_msl) ? current.pressure_msl + ' hPa' : '--'}</strong>
+
+          <div class="climag-location-stat">
+            🧭 Presión
+            <strong>
+              ${Number.isFinite(current.pressure_msl)
+                ? current.pressure_msl + ' hPa'
+                : '--'}
+            </strong>
           </div>
-          <div class="climag-location-stat">🌤️ Estado del tiempo
-            <strong>${escapeHTML(describeWeatherCode(current.weather_code))}</strong>
+
+          <div class="climag-location-stat">
+            🌤️ Estado del tiempo
+            <strong>
+              ${escapeHTML(describeWeatherCode(current.weather_code))}
+            </strong>
           </div>
         `;
       }
 
       const popup = `
         <strong>${escapeHTML(placeName)}</strong><br>
-        Temperatura: ${Number.isFinite(current.temperature_2m) ? current.temperature_2m + ' °C' : '--'}<br>
-        Sensación: ${Number.isFinite(current.apparent_temperature) ? current.apparent_temperature + ' °C' : '--'}<br>
-        Humedad: ${Number.isFinite(current.relative_humidity_2m) ? current.relative_humidity_2m + '%' : '--'}<br>
-        Viento: ${Number.isFinite(current.wind_speed_10m) ? current.wind_speed_10m + ' km/h' : '--'}<br>
-        Estado: ${escapeHTML(describeWeatherCode(current.weather_code))}
+        Temperatura:
+        ${Number.isFinite(current.temperature_2m)
+          ? current.temperature_2m + ' °C'
+          : '--'}<br>
+        Sensación:
+        ${Number.isFinite(current.apparent_temperature)
+          ? current.apparent_temperature + ' °C'
+          : '--'}<br>
+        Humedad:
+        ${Number.isFinite(current.relative_humidity_2m)
+          ? current.relative_humidity_2m + '%'
+          : '--'}<br>
+        Viento:
+        ${Number.isFinite(current.wind_speed_10m)
+          ? current.wind_speed_10m + ' km/h'
+          : '--'}<br>
+        Estado:
+        ${escapeHTML(describeWeatherCode(current.weather_code))}
       `;
+
       state.selectedMarker.bindPopup(popup).openPopup();
 
       await changeLayer(state.currentLayer);
+
       if (request !== state.requestId) return;
 
       setStatus(`Clima de ${placeName} · Open-Meteo`);
+
     } catch (error) {
-      console.error('[Clima G] Error al consultar ubicación:', error);
+      console.error(
+        '[Clima G] Error al consultar ubicación:',
+        error
+      );
+
       if (request !== state.requestId) return;
-      if (title) title.textContent = 'No se pudo consultar esta ubicación';
-      if (coords) coords.textContent = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-      if (values) {
-        values.innerHTML = '<div class="climag-location-stat">No hay datos disponibles en este momento.</div>';
+
+      if (title) {
+        title.textContent = 'No se pudo consultar esta ubicación';
       }
-      setStatus('No se pudieron cargar los datos de este punto.', true);
+
+      if (coords) {
+        coords.textContent =
+          `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+      }
+
+      if (values) {
+        values.innerHTML = `
+          <div class="climag-location-stat">
+            No hay datos disponibles en este momento.
+          </div>
+        `;
+      }
+
+      setStatus(
+        'No se pudieron cargar los datos de este punto.',
+        true
+      );
     }
   }
 
@@ -1009,6 +1227,7 @@
 
   function renderHour() {
     const frame = state.forecast[state.selectedHour];
+
     if (!frame) return;
 
     $('climag-hour').textContent = formatDate(frame.time);
@@ -1052,6 +1271,7 @@
       }
 
       renderHour();
+
     }, CONFIG.animationSpeed);
   }
 
@@ -1084,14 +1304,18 @@
 
     if (timelineControls) {
       timelineControls.style.display =
-        name === 'air' || name === 'quakes' ? 'none' : '';
+        name === 'air' || name === 'quakes'
+          ? 'none'
+          : '';
     }
 
     const slider = $('climag-slider');
 
     if (slider) {
       slider.style.display =
-        name === 'air' || name === 'quakes' ? 'none' : '';
+        name === 'air' || name === 'quakes'
+          ? 'none'
+          : '';
     }
 
     updateLegend(name);
@@ -1114,6 +1338,7 @@
         renderHour();
         setStatus('Pronóstico horario · Open-Meteo');
       }
+
     } catch (error) {
       console.error('[Clima G] Error de capa:', error);
       setStatus('No se pudieron cargar los datos.', true);
@@ -1131,14 +1356,15 @@
 
     try {
       prepareInterface();
+
       setStatus('Preparando mapa meteorológico...');
 
       await loadLibraries();
 
       createMap();
 
-      // El mapa abre con una vista mundial. El pronóstico inicial se prepara
-      // alrededor de la ubicación principal, pero no limita la exploración.
+      // Vista mundial: el pronóstico se prepara alrededor
+      // de la ubicación principal sin limitar la exploración.
       if (!state.forecast.length) {
         await loadForecast();
       }
@@ -1146,12 +1372,21 @@
       await changeLayer(state.currentLayer);
 
       setTimeout(() => {
-        if (state.map) state.map.invalidateSize();
+        if (state.map) {
+          state.map.invalidateSize();
+        }
       }, 250);
 
     } catch (error) {
-      console.error('[Clima G] Error de inicialización:', error);
-      setStatus('No se pudo iniciar el mapa. Revisá la conexión.', true);
+      console.error(
+        '[Clima G] Error de inicialización:',
+        error
+      );
+
+      setStatus(
+        'No se pudo iniciar el mapa. Revisá la conexión.',
+        true
+      );
 
     } finally {
       state.loading = false;
@@ -1177,7 +1412,10 @@
 
     if (!state.map) return;
 
-    state.map.setView([lat, lon], CONFIG.zoom);
+    state.map.setView(
+      [lat, lon],
+      CONFIG.zoom
+    );
 
     const request = state.requestId;
 
@@ -1191,8 +1429,15 @@
       await changeLayer(state.currentLayer);
 
     } catch (error) {
-      console.error('[Clima G] Error de ubicación:', error);
-      setStatus('No se pudo actualizar la ubicación.', true);
+      console.error(
+        '[Clima G] Error de ubicación:',
+        error
+      );
+
+      setStatus(
+        'No se pudo actualizar la ubicación.',
+        true
+      );
     }
   }
 
