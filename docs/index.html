@@ -382,6 +382,45 @@
   .week-hour-icon { font-size: 1rem; }
   .week-hour-val { font-size: 0.78rem; font-weight: 600; }
 
+    /* Temperatura rodante */
+.rolling-temp {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.rolling-digit {
+  display: inline-block;
+  width: .58em;
+  height: 1.1em;
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+.rolling-strip {
+  display: flex;
+  flex-direction: column;
+  will-change: transform;
+  transition: transform .85s cubic-bezier(.22,.8,.25,1);
+}
+
+.rolling-strip span {
+  display: block;
+  height: 1.1em;
+  line-height: 1.1em;
+  text-align: center;
+}
+
+.day-card {
+  animation: weekCardIn .4s ease both;
+}
+
+@keyframes weekCardIn {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
   /* Mapa y Aire */
   .map-controls { display: flex; gap: 6px; margin-bottom: 10px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
   .map-controls::-webkit-scrollbar { display: none; }
@@ -2020,7 +2059,7 @@ async function probarConexionRGB() {
     alert('🌈 Clima G envió los datos a Clima en RGB.');
   } else {
     alert(
-      'Clima en RGB no está disponible.\\n\\n' +
+      'Clima en RGB no está disponible.' +
       'Iniciá el servicio local y comprobá que OpenRGB esté funcionando.'
     );
   }
@@ -2196,9 +2235,20 @@ function renderWeather(data, place){
 
   actualizarGlobitoRojoPWA(c.temperature_2m);
 
-  const sunriseISO = d && d.sunrise ? d.sunrise[0] : null;
-  const sunsetISO = d && d.sunset ? d.sunset[0] : null;
   const dataTimeISO = c.time;
+
+  const todayStr = dataTimeISO
+    ? dataTimeISO.slice(0, 10)
+    : new Date().toISOString().slice(0, 10);
+
+  let todayIdx = d && d.time
+    ? d.time.findIndex(t => t === todayStr)
+    : -1;
+
+  if (todayIdx < 0) todayIdx = 0;
+
+  const sunriseISO = d?.sunrise?.[todayIdx] ?? null;
+  const sunsetISO = d?.sunset?.[todayIdx] ?? null;
 
   actualizarVentanaClima(weatherCode, c.temperature_2m, dataTimeISO, sunriseISO, sunsetISO);
   calcularDiferenciaAyer(data.hourly, c.temperature_2m);
@@ -2250,25 +2300,97 @@ function toggleSemanaHoras(idTarget) {
   if (!estaActivo) target.classList.add('active');
 }
 
-function renderWeek(d, todayIdx = 0, hourly = null){
+
+function crearTemperaturaRodante(valor, anterior = null) {
+  const actual = Number(valor);
+  const previo = anterior == null ? actual : Number(anterior);
+
+  const nuevos = String(Math.abs(actual));
+  const viejos = String(Math.abs(previo))
+    .padStart(nuevos.length, '0')
+    .slice(-nuevos.length);
+
+  const sube = actual >= previo;
+
+  const digitos = [...nuevos].map((digito, i) => {
+    const nuevo = Number(digito);
+    const viejo = Number(viejos[i]);
+
+    const desde = 10 + (anterior == null ? nuevo : viejo);
+    let hasta = desde;
+
+    if (anterior != null && actual !== previo) {
+      if (sube) {
+        hasta = nuevo >= viejo ? 10 + nuevo : 20 + nuevo;
+      } else {
+        hasta = nuevo <= viejo ? 10 + nuevo : nuevo;
+      }
+    }
+
+    const tira = Array.from(
+      { length: 30 },
+      (_, n) => `<span>${n % 10}</span>`
+    ).join('');
+
+    return `
+      <span class="rolling-digit">
+        <span class="rolling-strip"
+          style="transform:translateY(-${desde * 1.1}em)"
+          data-to="${hasta}">
+          ${tira}
+        </span>
+      </span>
+    `;
+  }).join('');
+
+  return `
+    <span class="rolling-temp" aria-label="${actual} grados">
+      ${actual < 0 ? '−' : ''}${digitos}<span>°</span>
+    </span>
+  `;
+}
+
+function renderWeek(d, todayIdx = 0, hourly = null) {
+  const anteriores = new Map(
+    [...document.querySelectorAll('#weekList .day-card')].map(card => [
+      card.dataset.date,
+      {
+        max: Number(card.dataset.max),
+        min: Number(card.dataset.min)
+      }
+    ])
+  );
+
   const futureDays = d.time.slice(todayIdx);
-  const rows = futureDays.map((dateStr, i)=>{
+
+  const rows = futureDays.map((dateStr, i) => {
     const actualIdx = todayIdx + i;
-    const [desc, emoji] = WEATHER_CODES[d.weather_code[actualIdx]] || ['—','🌡️'];
+    const [desc, emoji] =
+      WEATHER_CODES[d.weather_code[actualIdx]] || ['—', '🌡️'];
+
     const wrapperId = `week-hourly-${actualIdx}`;
 
+    const max = convertirTemp(d.temperature_2m_max[actualIdx]);
+    const min = convertirTemp(d.temperature_2m_min[actualIdx]);
+    const anterior = anteriores.get(dateStr);
+
     let horasHTML = '';
+
     if (hourly && hourly.time) {
       const horasDelDia = [];
+
       for (let h = 0; h < hourly.time.length; h++) {
-        if (hourly.time[h].startsWith(dateStr)) horasDelDia.push(h);
+        if (hourly.time[h].startsWith(dateStr)) {
+          horasDelDia.push(h);
+        }
       }
 
       horasHTML = horasDelDia.map(hIdx => {
         const horaStr = hourly.time[hIdx].slice(11, 16);
         const codeH = hourly.weather_code[hIdx];
-        const [descH, emojiH] = WEATHER_CODES[codeH] || ['—','🌡️'];
+        const [descH, emojiH] = WEATHER_CODES[codeH] || ['—', '🌡️'];
         const tempH = convertirTemp(hourly.temperature_2m[hIdx]);
+
         return `
           <div class="week-hour-col">
             <div class="week-hour-time">${escapeHTML(horaStr)}</div>
@@ -2280,20 +2402,47 @@ function renderWeek(d, todayIdx = 0, hourly = null){
     }
 
     return `
-      <div class="day-card">
+      <div class="day-card"
+        data-date="${dateStr}"
+        data-max="${max}"
+        data-min="${min}"
+        style="animation-delay:${Math.min(i * 45, 180)}ms">
+
         <div class="day-row" onclick="toggleSemanaHoras('${wrapperId}')">
           <div class="day-name">${escapeHTML(fmtDiaSemana(dateStr, i))}</div>
           <div class="day-emoji">${emoji}</div>
           <div class="day-precip">${d.precipitation_sum[actualIdx]} mm</div>
-          <div class="day-range"><b>${convertirTemp(d.temperature_2m_max[actualIdx])}°</b> / ${convertirTemp(d.temperature_2m_min[actualIdx])}°</div>
+
+          <div class="day-range">
+            <b>${crearTemperaturaRodante(max, anterior?.max)}</b>
+            /
+            ${crearTemperaturaRodante(min, anterior?.min)}
+          </div>
         </div>
+
         <div class="week-hourly-wrapper" id="${wrapperId}">
           ${horasHTML}
         </div>
-      </div>`;
+      </div>
+    `;
   }).join('');
-  document.getElementById('weekList').innerHTML = rows;
+
+  const weekList = document.getElementById('weekList');
+  weekList.innerHTML = rows;
+
+  const tiras = weekList.querySelectorAll('.rolling-strip[data-to]');
+
+  tiras.forEach(tira => void tira.offsetHeight);
+
+  requestAnimationFrame(() => {
+    tiras.forEach(tira => {
+      tira.style.transform =
+        `translateY(-${Number(tira.dataset.to) * 1.1}em)`;
+      tira.removeAttribute('data-to');
+    });
+  });
 }
+
 
 // PWA: instalación, estado de red y tema
 window.addEventListener('online', actualizarEstadoRed);
@@ -2340,5 +2489,10 @@ fetch("https://gero.goatcounter.com/counter/TOTAL.json")
   .catch(() => document.getElementById("visitas").textContent = "—");
 </script>
   <script src="baco-personalidad.js"></script>
+  <script src="baco-walker.js" defer></script>
+  <script src="brujula-aire.js" defer></script>
+  <script src="animaciones-globales.js" defer></script>
+  <script src="rayos-tormenta.js" defer></script>
+  <script src="clima-easter-egg.js" defer></script>
 </body>
 </html>
