@@ -2,10 +2,10 @@
 
 // ==========================================
 // CLIMA G — SERVICE WORKER OFFLINE ENGINE
-// Version 1.33.0
+// Version 1.33.1
 // ==========================================
 
-const VERSION = '1.33.0';
+const VERSION = '1.33.1';
 
 const CACHE_APP = `clima-g-app-v${VERSION}`;
 
@@ -203,7 +203,13 @@ async function obtenerPagina(request) {
   const cache = await caches.open(CACHE_APP);
 
   try {
-    const response = await fetch(request);
+    // Sigue las redirecciones para evitar que el
+    // navegador rechace una respuesta redireccionada.
+    const requestSegura = new Request(request, {
+      redirect: 'follow'
+    });
+
+    const response = await fetch(requestSegura);
 
     if (esRespuestaValida(response)) {
       try {
@@ -449,3 +455,4 @@ self.addEventListener('notificationclick', (event) => {
     })()
   );
 });
+
