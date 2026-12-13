@@ -1,0 +1,22 @@
+name: ClimaG
+options:
+  bundleIdPrefix: com.bacus
+  deploymentTarget:
+    iOS: "17.0"
+
+targets:
+  ClimaG:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bacus.climag
+        PRODUCT_NAME: ClimaG
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Clima G
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.weather

@@ -1,0 +1,49 @@
+name: Clima G iOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
+
+jobs:
+  build:
+    runs-on: macos-15
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar XcodeGen
+        run: brew install xcodegen
+
+      - name: Generar proyecto Xcode
+        run: |
+          cd ios
+          xcodegen generate
+
+      - name: Compilar para simulador
+        run: |
+          xcodebuild \
+            -project ios/ClimaG.xcodeproj \
+            -scheme ClimaG \
+            -sdk iphonesimulator \
+            -configuration Release \
+            -derivedDataPath ios/build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Empaquetar aplicación
+        run: |
+          cd ios/build/Build/Products/Release-iphonesimulator
+          zip -r "$GITHUB_WORKSPACE/ClimaG-iOS-Simulator.zip" ClimaG.app
+
+      - name: Publicar Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ClimaG-iOS-Simulator
+          path: ClimaG-iOS-Simulator.zip
+          retention-days: 7
