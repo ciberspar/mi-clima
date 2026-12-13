@@ -5,9 +5,9 @@
 // Version 1.33.0
 // ==========================================
 
-const VERSION = '1.33.0';
+const VERSION = '1.34.0';
 
-const CACHE_APP = `clima-g-app-v${VERSION}`;
+const CACHE_APP = `clima-g-main-app-v${VERSION}`;
 
 // Esta caché se conserva entre actualizaciones.
 const CACHE_DATOS = 'clima-g-weather-data-v1';
@@ -20,7 +20,9 @@ const DOMINIOS_APIS = [
   'nominatim.openstreetmap.org',
   'windy.com',
   'gdacs.org',
-  'usgs.gov'
+  'www.gdacs.org',
+  'usgs.gov',
+  'earthquake.usgs.gov'
 ];
 
 const ARCHIVOS_APP = [
@@ -125,7 +127,7 @@ self.addEventListener('activate', (event) => {
           // Elimina versiones anteriores de la app,
           // pero conserva los datos meteorológicos.
           if (
-            key.startsWith('clima-g-app-') &&
+            key.startsWith('clima-g-main-app-') &&
             key !== CACHE_APP
           ) {
             await caches.delete(key);
@@ -203,7 +205,10 @@ async function obtenerPagina(request) {
   const cache = await caches.open(CACHE_APP);
 
   try {
-    const response = await fetch(request);
+    const requestSegura = new Request(request, {
+      redirect: 'follow'
+    });
+    const response = await fetch(requestSegura);
 
     if (esRespuestaValida(response)) {
       try {
@@ -307,7 +312,17 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Solo administra recursos del propio sitio.
-  if (url.origin !== self.location.origin) return;
+  const scopeURL = new URL(self.registration.scope);
+  if (
+    url.origin !== scopeURL.origin ||
+    !url.pathname.startsWith(scopeURL.pathname)
+  ) return;
+
+  // Testing dispone de su propio Service Worker.
+  if (
+    url.pathname === '/testing' ||
+    url.pathname.startsWith('/testing/')
+  ) return;
 
   // Navegación HTML.
   if (request.mode === 'navigate') {

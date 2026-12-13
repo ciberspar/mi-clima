@@ -822,7 +822,13 @@
   </p>
 </div>
 
-  <div class="visitas">👀 Visitas: <b id="visitas">…</b></div>
+  <div class="visitas">
+  👀 Visitas:
+  <img id="visitas"
+       src="https://gero.goatcounter.com/counter/TOTAL.svg"
+       alt="Contador de visitas de Clima G"
+       loading="lazy">
+</div>
   <div class="contacto">
     ¿Tenés consultas, sugerencias o encontraste un problema? <a href="https://github.com/ciberspar/mi-clima/issues" target="_blank" rel="noopener noreferrer">Abrí un Issue en GitHub</a>
   </div>
@@ -1550,16 +1556,48 @@ async function consultarAlertasGDACS(lat, lon) {
   if (!alertCard || !alertValue) return;
 
   try {
-    const res = await fetchConTiempo('https://www.gdacs.org/xml/gdacs.geojson');
-    if (!res.ok) return;
+    // API oficial de búsqueda GeoJSON de GDACS.
+    const hoy = new Date();
+    const desde = new Date(hoy);
+    desde.setDate(desde.getDate() - 30);
+
+    const fecha = d => d.toISOString().slice(0, 10);
+    const url = new URL(
+      'https://www.gdacs.org/gdacsapi/api/Events/geteventlist/SEARCH'
+    );
+
+    url.search = new URLSearchParams({
+      eventlist: 'EQ;TC;FL;WF;VO',
+      fromdate: fecha(desde),
+      todate: fecha(hoy),
+      alertlevel: 'red;orange'
+    }).toString();
+
+    const res = await fetchConTiempo(url.toString(), {}, 15000);
+
+    if (!res.ok) {
+      throw new Error('GDACS HTTP ' + res.status);
+    }
+
     const data = await res.json();
-    if (!data.features) return;
+
+    if (!Array.isArray(data.features)) {
+      throw new Error('Respuesta GeoJSON de GDACS inválida');
+    }
 
     const alertasCercanas = data.features.filter(f => {
-      if (!f.geometry || !f.geometry.coordinates) return false;
+      if (!f.geometry || !Array.isArray(f.geometry.coordinates)) {
+        return false;
+      }
+
       const [alertLon, alertLat] = f.geometry.coordinates;
-      return Math.abs(lat - alertLat) < 4.0 && Math.abs(lon - alertLon) < 4.0;
+
+      return Number.isFinite(alertLat) &&
+        Number.isFinite(alertLon) &&
+        Math.abs(lat - alertLat) < 4.0 &&
+        Math.abs(lon - alertLon) < 4.0;
     });
+
     rgbActualizarAlertas('gdacs', alertasCercanas.slice(0, 5).map(f => {
       const p = f.properties || {};
       const nivel = String(p.alertlevel || 'Alerta').toUpperCase();
@@ -1572,6 +1610,7 @@ async function consultarAlertasGDACS(lat, lon) {
       const nivel = (alerta.alertlevel || 'Orange').toLowerCase();
 
       alertCard.className = 'stat stat-alert';
+
       if (nivel === 'red') {
         alertCard.classList.add('alert-roja');
         alertValue.textContent = `🔴 Roja: ${titulo}`;
@@ -1580,7 +1619,12 @@ async function consultarAlertasGDACS(lat, lon) {
         alertValue.textContent = `🟠 Naranja: ${titulo}`;
       }
     }
-  } catch (e) {}
+  } catch (error) {
+    console.warn(
+      'GDACS no está disponible temporalmente. Se volverá a consultar.',
+      error.message
+    );
+  }
 }
 
 async function consultarSismosUSGS(lat, lon) {
@@ -2378,13 +2422,7 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 
-<script data-goatcounter="https://gero.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
-<script>
-fetch("https://gero.goatcounter.com/counter/TOTAL.json")
-  .then(r => r.json())
-  .then(d => document.getElementById("visitas").textContent = escapeHTML(String(d.count_unique)))
-  .catch(() => document.getElementById("visitas").textContent = "—");
-</script>
+<script data-goatcounter="https://gero.goatcounter.com/count" async src="./goatcounter.js"></script>
   <script src="baco-personalidad.js"></script>
   <script src="baco-walker.js" defer></script>
   <script src="brujula-aire.js" defer></script>
