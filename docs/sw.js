@@ -2,12 +2,13 @@
 
 // ==========================================
 // CLIMA G — SERVICE WORKER OFFLINE ENGINE
-// Version 1.33.0
+// Version 1.33.1
 // ==========================================
 
-const VERSION = '1.34.0';
+const VERSION = '1.33.1';
 
-const CACHE_APP = `clima-g-main-app-v${VERSION}`;
+const CACHE_PREFIX = 'clima-g-testing-app-';
+const CACHE_APP = `${CACHE_PREFIX}v${VERSION}`;
 
 // Esta caché se conserva entre actualizaciones.
 const CACHE_DATOS = 'clima-g-weather-data-v1';
@@ -127,7 +128,7 @@ self.addEventListener('activate', (event) => {
           // Elimina versiones anteriores de la app,
           // pero conserva los datos meteorológicos.
           if (
-            key.startsWith('clima-g-main-app-') &&
+            key.startsWith(CACHE_PREFIX) &&
             key !== CACHE_APP
           ) {
             await caches.delete(key);
@@ -205,10 +206,13 @@ async function obtenerPagina(request) {
   const cache = await caches.open(CACHE_APP);
 
   try {
-    const requestSegura = new Request(request, {
+    // Sigue las redirecciones explícitamente.
+    const response = await fetch(request.url, {
+      method: 'GET',
+      credentials: request.credentials,
+      cache: 'no-cache',
       redirect: 'follow'
     });
-    const response = await fetch(requestSegura);
 
     if (esRespuestaValida(response)) {
       try {
@@ -311,21 +315,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Solo administra recursos del propio sitio.
+  // Solo administra recursos dentro de /testing/.
+  if (url.origin !== self.location.origin) return;
+
   const scopeURL = new URL(self.registration.scope);
-  if (
-    url.origin !== scopeURL.origin ||
-    !url.pathname.startsWith(scopeURL.pathname)
-  ) return;
+  if (!url.pathname.startsWith(scopeURL.pathname)) return;
 
-  // Testing dispone de su propio Service Worker.
-  if (
-    url.pathname === '/testing' ||
-    url.pathname.startsWith('/testing/')
-  ) return;
-
-  // Navegación HTML.
+  // No interceptar navegaciones con redirección manual o error.
+  // El navegador las gestionará directamente.
   if (request.mode === 'navigate') {
+    if (request.redirect !== 'follow') return;
+
     event.respondWith(obtenerPagina(request));
     return;
   }
@@ -464,3 +464,4 @@ self.addEventListener('notificationclick', (event) => {
     })()
   );
 });
+

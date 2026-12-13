@@ -20,13 +20,13 @@
 }
 </script>
 
-<meta name="description" content="Clima G: condiciones actuales, pronóstico, calidad del aire, alertas y mapa meteorológico.">
+<meta name="description" content="Clima G: condiciones actuales, pronóstico, calidad del aire y alertas.">
 <meta name="color-scheme" content="light dark">
 <meta name="application-name" content="Clima G">
 <meta name="mobile-web-app-capable" content="yes">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Clima G — El tiempo en vivo">
-<meta property="og:description" content="Pronóstico, alertas, calidad del aire y mapa meteorológico.">
+<meta property="og:description" content="Pronóstico, alertas y calidad del aire.">
 <meta property="og:url" content="https://climag.duckdns.org/">
 <meta name="twitter:card" content="summary">
 <meta name="google-site-verification" content="Xeu9Yb11U91i6zXqhXr1MODmBtybdt7Ytvm9xBR-IQI" />
@@ -421,32 +421,12 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-  /* Mapa y Aire */
+  /* Aire */
   .map-controls { display: flex; gap: 6px; margin-bottom: 10px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
   .map-controls::-webkit-scrollbar { display: none; }
   .map-btn { background: var(--mist); border: 1px solid var(--line); border-radius: 12px; padding: 6px 12px; font-size: 0.78rem; font-weight: 600; color: var(--ink); cursor: pointer; white-space: nowrap; }
   .map-btn.active { background: var(--sky-800); color: #fff; border-color: var(--sky-800); }
-#map-container {
-  width: 100%;
-  height: min(58vh, 520px);
-  min-height: 360px;
-  border-radius: 20px;
-  overflow: hidden;
-  margin-bottom: 12px;
-  border: 1px solid var(--line);
-  position: relative;
-  background: var(--mist);
-}
-@media (max-width: 600px) {
-  #map-container { height: 54vh; min-height: 360px; }
-}
 
-#climag-map {
-  width: 100%;
-  height: 100%;
-  min-height: 360px;
-  z-index: 1;
-}
 
 #climag-timeline {
   margin-bottom: 12px;
@@ -646,6 +626,8 @@
   color:#222; font-weight:700;
 }
 </style>
+<link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
+<link rel="preconnect" href="https://nominatim.openstreetmap.org" crossorigin>
 </head>
 <body>
 <a class="skip-link" href="#weatherView">Saltar al contenido principal</a>
@@ -744,7 +726,6 @@
         <button data-tab="hoy" class="active" onclick="cambiarTab('hoy')">Hoy</button>
         <button data-tab="semana" onclick="cambiarTab('semana')">Semana</button>
         <button data-tab="aire" onclick="cambiarTab('aire')">Aire</button>
-        <button data-tab="mapa" onclick="cambiarTab('mapa')">Mapa</button>
         <button data-tab="resumen" onclick="cambiarTab('resumen')">Resumen</button>
       </nav>
     </div>
@@ -826,56 +807,7 @@
       </div>
     </div>
 
-<!-- VISTA 4: MAPA PROPIO DE CLIMA G -->
-<div class="body tab-panel" id="tab-mapa">
-
-  <div class="map-intro" style="margin:0 0 12px;">
-    <strong style="display:block;font-size:1rem;margin-bottom:4px;">🌍 Mapa meteorológico</strong>
-    <span style="font-size:.78rem;color:var(--muted);">
-      Explorá el mundo, compará las condiciones y consultá el pronóstico por hora.
-    </span>
-  </div>
-
-  <div class="map-controls">
-    <button class="map-btn active" data-layer="rain"
-      onclick="cambiarCapaMapa('rain', this)">
-      🌧️ Precipitación
-    </button>
-
-    <button class="map-btn" data-layer="temp"
-      onclick="cambiarCapaMapa('temp', this)">
-      🌡️ Temperatura
-    </button>
-
-    <button class="map-btn" data-layer="wind"
-      onclick="cambiarCapaMapa('wind', this)">
-      🌬️ Viento
-    </button>
-
-    <button class="map-btn" data-layer="air"
-      onclick="cambiarCapaMapa('air', this)">
-      🌫️ Calidad del aire
-    </button>
-
-    <button class="map-btn" data-layer="quakes"
-      onclick="cambiarCapaMapa('quakes', this)">
-      🌎 Sismos
-    </button>
-  </div>
-
-  <div id="map-container">
-    <div id="climag-map"></div>
-  </div>
-
-  <div style="font-size:.75rem;text-align:center;
-    color:var(--muted);margin-bottom:12px;font-weight:600;">
-    🌍 Explorá cualquier lugar del mundo y tocá el mapa para consultar su clima.
-  </div>
-  <div class="map-note">El mapa propio consume los datos que Clima G ya cargó para la ubicación activa. Los terremotos se consultan en USGS; las capas meteorológicas no incorporan proveedores nuevos desde este index.</div>
-
-</div>
-
-<!-- VISTA 5: RESUMEN METEOROLÓGICO -->
+<!-- VISTA 4: RESUMEN METEOROLÓGICO -->
 <div class="body tab-panel" id="tab-resumen">
   <section class="summary-card" aria-labelledby="summaryTitle">
     <h2 id="summaryTitle">Resumen del tiempo</h2>
@@ -892,7 +824,10 @@
   </p>
 </div>
 
-  <div class="visitas">👀 Visitas: <b id="visitas">…</b></div>
+  <div class="visitas">
+  👀 Visitas:
+  <b id="visitas">…</b>
+</div>
   <div class="contacto">
     ¿Tenés consultas, sugerencias o encontraste un problema? <a href="https://github.com/ciberspar/mi-clima/issues" target="_blank" rel="noopener noreferrer">Abrí un Issue en GitHub</a>
   </div>
@@ -1004,7 +939,7 @@ async function solicitarPermisoNotificacionesNativas() {
     alert('🔔 Push activado. Clima G vigilará tu ubicación y tus ciudades guardadas.');
   } catch (error) {
     console.error('Error al activar Push:', error);
-    alert('No se pudo activar Push: ' + (error.message || 'error desconocido') + '\nComprobá las variables VAPID y las funciones de Netlify.');
+    alert('No se pudo activar Push: ' + (error.message || 'error desconocido') + 'intentalo de nuevo mas tarde o comunicate en issues en github repo de ciberspar/mi-clima.');
   }
 }
 
@@ -1070,7 +1005,6 @@ try { unidadActual = localStorage.getItem('clima_unidad') || 'C'; } catch(e) {}
 let editandoLista = false;
 let ubicacionGPSData = null;
 let currentLat = -31.42, currentLon = -64.18;
-let capaMapaActual = 'rain';
 let solicitudClimaId = 0;
 let ultimaAlertaLocalKey = '';
 let ultimaAlertaLocalAt = 0;
@@ -1079,34 +1013,6 @@ let deferredInstallPrompt = null;
 let temaManual = null;
 
 // 🐢 FUNCION IMPERIAL DE BACO CON NOTIFICACIÓN NATIVA AUTOMÁTICA
-function actualizarDecretoBaco(tempC, weatherCode, uvIndex) {
-  const emojiEl = document.getElementById('baco-emoji');
-  const statusEl = document.getElementById('baco-status');
-  if (!emojiEl || !statusEl) return;
-
-  const esLluvia = [51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99].includes(weatherCode);
-
-  if (esLluvia) {
-    emojiEl.textContent = '🌧️🐢';
-    statusEl.textContent = 'Baco se resguardó en el caparazón. Repliegue táctico por lluvia.';
-  } else if (tempC >= 23 && uvIndex < 8) {
-    emojiEl.textContent = '☀️🐢';
-    statusEl.textContent = 'Día óptimo. Baco está tomando sol en el balcón a capacidad máxima.';
-  } else if (tempC < 15) {
-    emojiEl.textContent = '❄️🐢';
-    statusEl.textContent = 'Fresco en la zona. Baco declaró estado de ahorro de energía.';
-  } else if (uvIndex >= 8) {
-    emojiEl.textContent = '🕶️🐢';
-    statusEl.textContent = 'UV elevado. Baco exige sombra y agua fresca para todos.';
-  } else {
-    emojiEl.textContent = '🚶‍♂️🐢';
-    statusEl.textContent = 'Clima templado. Baco realiza la inspección de rutina del balcón.';
-  }
-
-  // Las alertas Push se envían desde el servidor cuando corresponda.
-  // El widget de Baco informa dentro de la aplicación, sin notificaciones
-  // locales automáticas ni mensajes de bienvenida no solicitados.
-}
 
 function actualizarGlobitoRojoPWA(tempC) {
   const tempEntera = convertirTemp(tempC);
@@ -1140,7 +1046,6 @@ function mostrarEstadoIntegraciones() {
     'GitHub Pages: alojamiento principal de la aplicación.',
     'Wiki de GitHub: documentación y guías.',
     'Netlify: reservado para las funciones de Push; el permiso del navegador no equivale a una suscripción.',
-    'Mapa: reutiliza los datos meteorológicos cargados por Clima G.',
     'USGS: fuente de terremotos.',
     'Clima en RGB: conexión local en 127.0.0.1:8765; requiere que el servicio local esté activo.',
     'GoatCounter: contador de visitas existente.'
@@ -1293,12 +1198,6 @@ function cambiarTab(tab) {
   });
 
   document.getElementById('tab-' + tab).classList.add('active');
-
-  if (tab === 'mapa') {
-    if (typeof inicializarMapaClima === 'function') {
-      inicializarMapaClima();
-    }
-  }
 }
 
 async function cargarClima(lat, lon, nombreLugar, esGPS = false) {
@@ -1310,7 +1209,6 @@ async function cargarClima(lat, lon, nombreLugar, esGPS = false) {
     return;
   }
   setSystemStatus('Actualizando condiciones…', 'pending');
-  if (typeof actualizarCentroMapaClima === 'function') actualizarCentroMapaClima(currentLat, currentLon);
   try {
     const [weather, place] = await Promise.all([
       fetchWeather(currentLat, currentLon),
@@ -1362,26 +1260,79 @@ window.addEventListener('DOMContentLoaded', () => {
   obtenerUbicacionGPSDirecto();
 });
 
-function obtenerUbicacionGPSDirecto(){
-  document.getElementById('place').textContent = "Obteniendo ubicación GPS...";
-  if(navigator.geolocation){
-    navigator.geolocation.getCurrentPosition(
-      (pos) => cargarClima(pos.coords.latitude, pos.coords.longitude, null, true),
-      (error) => {
-        try {
-          const u = JSON.parse(localStorage.getItem('clima_ubicacion_actual'));
-          if (u && Number.isFinite(Number(u.lat)) && Number.isFinite(Number(u.lon))) {
-            cargarClima(u.lat, u.lon, u.lugar);
-            return;
-          }
-        } catch(e) {}
-        cargarClima(-31.42, -64.18, "Córdoba (Predeterminado)");
-      },
-      { enableHighAccuracy:false, timeout:12000, maximumAge:300000 }
+function obtenerUbicacionGPSDirecto() {
+  let ubicacionGuardada = null;
+
+  try {
+    const guardada = JSON.parse(
+      localStorage.getItem('clima_ubicacion_actual')
     );
-  } else {
-    cargarClima(-31.42, -64.18, "Córdoba (Predeterminado)");
+
+    if (
+      guardada &&
+      Number.isFinite(Number(guardada.lat)) &&
+      Number.isFinite(Number(guardada.lon))
+    ) {
+      ubicacionGuardada = {
+        lat: Number(guardada.lat),
+        lon: Number(guardada.lon),
+        lugar: guardada.lugar || 'Ubicación guardada'
+      };
+
+      // Mostrar el clima de la última ubicación sin esperar al GPS.
+      document.getElementById('place').textContent =
+        ubicacionGuardada.lugar;
+
+      cargarClima(
+        ubicacionGuardada.lat,
+        ubicacionGuardada.lon,
+        ubicacionGuardada.lugar
+      );
+    }
+  } catch (error) {
+    console.warn('No se pudo recuperar la ubicación guardada:', error);
   }
+
+  if (!navigator.geolocation) {
+    if (!ubicacionGuardada) {
+      cargarClima(-31.42, -64.18, 'Córdoba (Predeterminado)');
+    }
+    return;
+  }
+
+  // El GPS actualiza la ubicación en segundo plano.
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const lat = pos.coords.latitude;
+      const lon = pos.coords.longitude;
+
+      // Evitar una segunda consulta si prácticamente no cambió.
+      if (
+        ubicacionGuardada &&
+        Math.abs(lat - ubicacionGuardada.lat) < 0.01 &&
+        Math.abs(lon - ubicacionGuardada.lon) < 0.01
+      ) {
+        return;
+      }
+
+      cargarClima(lat, lon, null, true);
+    },
+    (error) => {
+      console.info(
+        'Se conserva la última ubicación disponible:',
+        error.message
+      );
+
+      if (!ubicacionGuardada) {
+        cargarClima(-31.42, -64.18, 'Córdoba (Predeterminado)');
+      }
+    },
+    {
+      enableHighAccuracy: false,
+      timeout: 7000,
+      maximumAge: 600000
+    }
+  );
 }
 
 /* CALIDAD DEL AIRE */
@@ -1406,14 +1357,10 @@ async function consultarCalidadAire(lat, lon) {
     else if(aqi <= 40) { banner.style.background = '#ca8a04'; desc.textContent = '🟡 Moderada - Aceptable para la mayoría'; }
     else if(aqi <= 60) { banner.style.background = '#c2410c'; desc.textContent = '🟠 Regular - Personas sensibles deben cuidarse'; }
     else { banner.style.background = '#b91c1c'; desc.textContent = '🔴 Mala - Evitar actividades intensas afuera'; }
-
-    // Si el mapa está abierto, reutiliza los valores de aire que Clima G acaba de actualizar.
-    window.dispatchEvent(new Event('climag:air-updated'));
-  } catch(e) {}
+  } catch (error) {
+    console.warn('No se pudo consultar la calidad del aire:', error);
+  }
 }
-
-/* El mapa propio se gestiona desde mapa.js (Leaflet). */
-
 
 function obtenerFavoritos() {
   try { return JSON.parse(localStorage.getItem('clima_favoritos')) || []; }
@@ -1661,16 +1608,48 @@ async function consultarAlertasGDACS(lat, lon) {
   if (!alertCard || !alertValue) return;
 
   try {
-    const res = await fetchConTiempo('https://www.gdacs.org/xml/gdacs.geojson');
-    if (!res.ok) return;
+    // API oficial de búsqueda GeoJSON de GDACS.
+    const hoy = new Date();
+    const desde = new Date(hoy);
+    desde.setDate(desde.getDate() - 30);
+
+    const fecha = d => d.toISOString().slice(0, 10);
+    const url = new URL(
+      'https://www.gdacs.org/gdacsapi/api/Events/geteventlist/SEARCH'
+    );
+
+    url.search = new URLSearchParams({
+      eventlist: 'EQ;TC;FL;WF;VO',
+      fromdate: fecha(desde),
+      todate: fecha(hoy),
+      alertlevel: 'red;orange'
+    }).toString();
+
+    const res = await fetchConTiempo(url.toString(), {}, 15000);
+
+    if (!res.ok) {
+      throw new Error('GDACS HTTP ' + res.status);
+    }
+
     const data = await res.json();
-    if (!data.features) return;
+
+    if (!Array.isArray(data.features)) {
+      throw new Error('Respuesta GeoJSON de GDACS inválida');
+    }
 
     const alertasCercanas = data.features.filter(f => {
-      if (!f.geometry || !f.geometry.coordinates) return false;
+      if (!f.geometry || !Array.isArray(f.geometry.coordinates)) {
+        return false;
+      }
+
       const [alertLon, alertLat] = f.geometry.coordinates;
-      return Math.abs(lat - alertLat) < 4.0 && Math.abs(lon - alertLon) < 4.0;
+
+      return Number.isFinite(alertLat) &&
+        Number.isFinite(alertLon) &&
+        Math.abs(lat - alertLat) < 4.0 &&
+        Math.abs(lon - alertLon) < 4.0;
     });
+
     rgbActualizarAlertas('gdacs', alertasCercanas.slice(0, 5).map(f => {
       const p = f.properties || {};
       const nivel = String(p.alertlevel || 'Alerta').toUpperCase();
@@ -1683,6 +1662,7 @@ async function consultarAlertasGDACS(lat, lon) {
       const nivel = (alerta.alertlevel || 'Orange').toLowerCase();
 
       alertCard.className = 'stat stat-alert';
+
       if (nivel === 'red') {
         alertCard.classList.add('alert-roja');
         alertValue.textContent = `🔴 Roja: ${titulo}`;
@@ -1691,7 +1671,12 @@ async function consultarAlertasGDACS(lat, lon) {
         alertValue.textContent = `🟠 Naranja: ${titulo}`;
       }
     }
-  } catch (e) {}
+  } catch (error) {
+    console.warn(
+      'GDACS no está disponible temporalmente. Se volverá a consultar.',
+      error.message
+    );
+  }
 }
 
 async function consultarSismosUSGS(lat, lon) {
@@ -1945,6 +1930,8 @@ const climaRGBState = {
 let climaRGBTimer = null;
 let climaRGBEnviando = false;
 let climaRGBPendiente = false;
+let climaRGBDeshabilitadoPorError = false;
+let climaRGBAvisoMostrado = false;
 
 function rgbProgramarEnvio() {
   if (climaRGBTimer) clearTimeout(climaRGBTimer);
@@ -2000,7 +1987,8 @@ function rgbObtenerPayload() {
   };
 }
 
-async function enviarEstadoClimaRGB() {
+async function enviarEstadoClimaRGB(forzar = false) {
+  if (climaRGBDeshabilitadoPorError && !forzar) return false;
   if (climaRGBEnviando) {
     climaRGBPendiente = true;
     return false;
@@ -2018,13 +2006,20 @@ async function enviarEstadoClimaRGB() {
       body: JSON.stringify(payload)
     });
     if (!response.ok) throw new Error('HTTP ' + response.status);
+    climaRGBDeshabilitadoPorError = false;
+    climaRGBAvisoMostrado = false;
     console.log('Clima en RGB: estado enviado correctamente.');
     return true;
   } catch (error) {
-    console.warn(
-      'Clima en RGB no está conectado. Comprobá que el servicio local esté iniciado.',
-      error
-    );
+    climaRGBDeshabilitadoPorError = true;
+
+    if (!climaRGBAvisoMostrado) {
+      console.warn(
+        'Clima en RGB no está conectado. Comprobá que el servicio local esté iniciado.'
+      );
+      climaRGBAvisoMostrado = true;
+    }
+
     return false;
   } finally {
     climaRGBEnviando = false;
@@ -2054,7 +2049,7 @@ async function probarConexionRGB() {
     );
   }
 
-  const conectado = await enviarEstadoClimaRGB();
+  const conectado = await enviarEstadoClimaRGB(true);
   if (conectado) {
     alert('🌈 Clima G envió los datos a Clima en RGB.');
   } else {
@@ -2479,20 +2474,34 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 
-<script src="mapa.js" defer></script>
-
-<script data-goatcounter="https://gero.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
-<script>
-fetch("https://gero.goatcounter.com/counter/TOTAL.json")
-  .then(r => r.json())
-  .then(d => document.getElementById("visitas").textContent = escapeHTML(String(d.count_unique)))
-  .catch(() => document.getElementById("visitas").textContent = "—");
-</script>
-  <script src="baco-personalidad.js"></script>
+<script data-goatcounter="https://gero.goatcounter.com/count" async src="./goatcounter.js"></script>
+  <script src="baco-personalidad.js" defer></script>
   <script src="baco-walker.js" defer></script>
   <script src="brujula-aire.js" defer></script>
   <script src="animaciones-globales.js" defer></script>
-  <script src="rayos-tormenta.js" defer></script>
+  <script src="clima-entorno.js" defer></script>
   <script src="clima-easter-egg.js" defer></script>
+<script id="goatcounter-visitas">
+(() => {
+  const elemento = document.getElementById("visitas");
+  if (!elemento) return;
+
+  fetch("https://gero.goatcounter.com/counter/TOTAL.json", {
+    cache: "no-store"
+  })
+    .then(respuesta => {
+      if (!respuesta.ok) throw new Error("GoatCounter HTTP " + respuesta.status);
+      return respuesta.json();
+    })
+    .then(datos => {
+      elemento.textContent = datos.count ?? datos.count_unique ?? "—";
+    })
+    .catch(error => {
+      elemento.textContent = "—";
+      console.warn("No se pudo cargar el contador de visitas:", error);
+    });
+})();
+</script>
+
 </body>
 </html>
