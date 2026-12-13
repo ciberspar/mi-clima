@@ -1834,6 +1834,8 @@ const climaRGBState = {
 let climaRGBTimer = null;
 let climaRGBEnviando = false;
 let climaRGBPendiente = false;
+let climaRGBDeshabilitadoPorError = false;
+let climaRGBAvisoMostrado = false;
 
 function rgbProgramarEnvio() {
   if (climaRGBTimer) clearTimeout(climaRGBTimer);
@@ -1889,7 +1891,8 @@ function rgbObtenerPayload() {
   };
 }
 
-async function enviarEstadoClimaRGB() {
+async function enviarEstadoClimaRGB(forzar = false) {
+  if (climaRGBDeshabilitadoPorError && !forzar) return false;
   if (climaRGBEnviando) {
     climaRGBPendiente = true;
     return false;
@@ -1907,13 +1910,20 @@ async function enviarEstadoClimaRGB() {
       body: JSON.stringify(payload)
     });
     if (!response.ok) throw new Error('HTTP ' + response.status);
+    climaRGBDeshabilitadoPorError = false;
+    climaRGBAvisoMostrado = false;
     console.log('Clima en RGB: estado enviado correctamente.');
     return true;
   } catch (error) {
-    console.warn(
-      'Clima en RGB no está conectado. Comprobá que el servicio local esté iniciado.',
-      error
-    );
+    climaRGBDeshabilitadoPorError = true;
+
+    if (!climaRGBAvisoMostrado) {
+      console.warn(
+        'Clima en RGB no está conectado. Comprobá que el servicio local esté iniciado.'
+      );
+      climaRGBAvisoMostrado = true;
+    }
+
     return false;
   } finally {
     climaRGBEnviando = false;
@@ -1943,7 +1953,7 @@ async function probarConexionRGB() {
     );
   }
 
-  const conectado = await enviarEstadoClimaRGB();
+  const conectado = await enviarEstadoClimaRGB(true);
   if (conectado) {
     alert('🌈 Clima G envió los datos a Clima en RGB.');
   } else {
