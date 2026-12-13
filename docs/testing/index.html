@@ -1263,6 +1263,7 @@ window.addEventListener('DOMContentLoaded', () => {
 function obtenerUbicacionGPSDirecto() {
   let ubicacionGuardada = null;
 
+  // Guardar la última ubicación como alternativa si falla el GPS.
   try {
     const guardada = JSON.parse(
       localStorage.getItem('clima_ubicacion_actual')
@@ -1271,66 +1272,97 @@ function obtenerUbicacionGPSDirecto() {
     if (
       guardada &&
       Number.isFinite(Number(guardada.lat)) &&
-      Number.isFinite(Number(guardada.lon))
+      Number.isFinite(Number(guardada.lon)) &&
+      Math.abs(Number(guardada.lat)) <= 90 &&
+      Math.abs(Number(guardada.lon)) <= 180
     ) {
       ubicacionGuardada = {
         lat: Number(guardada.lat),
         lon: Number(guardada.lon),
-        lugar: guardada.lugar || 'Ubicación guardada'
+        lugar: guardada.lugar || 'Última ubicación disponible'
       };
+    }
+  } catch (error) {
+    console.warn('No se pudo recuperar la ubicación anterior:', error);
+  }
 
-      // Mostrar el clima de la última ubicación sin esperar al GPS.
-      document.getElementById('place').textContent =
-        ubicacionGuardada.lugar;
+  // Si el navegador no dispone de geolocalización.
+  if (!navigator.geolocation) {
+    console.warn('Este navegador no admite geolocalización.');
 
+    if (ubicacionGuardada) {
       cargarClima(
         ubicacionGuardada.lat,
         ubicacionGuardada.lon,
         ubicacionGuardada.lugar
       );
-    }
-  } catch (error) {
-    console.warn('No se pudo recuperar la ubicación guardada:', error);
-  }
-
-  if (!navigator.geolocation) {
-    if (!ubicacionGuardada) {
+    } else {
       cargarClima(-31.42, -64.18, 'Córdoba (Predeterminado)');
     }
+
     return;
   }
 
-  // El GPS actualiza la ubicación en segundo plano.
+  const placeElement = document.getElementById('place');
+
+  if (placeElement) {
+    placeElement.textContent = 'Obteniendo ubicación GPS…';
+  }
+
+  setSystemStatus('Buscando ubicación actual…', 'pending');
+
+  // Solicitar una posición actual, sin reutilizar la caché.
   navigator.geolocation.getCurrentPosition(
     (pos) => {
       const lat = pos.coords.latitude;
       const lon = pos.coords.longitude;
 
-      // Evitar una segunda consulta si prácticamente no cambió.
       if (
-        ubicacionGuardada &&
-        Math.abs(lat - ubicacionGuardada.lat) < 0.01 &&
-        Math.abs(lon - ubicacionGuardada.lon) < 0.01
+        !Number.isFinite(lat) ||
+        !Number.isFinite(lon) ||
+        Math.abs(lat) > 90 ||
+        Math.abs(lon) > 180
       ) {
+        console.error('El GPS devolvió coordenadas inválidas.');
         return;
       }
 
-      cargarClima(lat, lon, null, true);
-    },
-    (error) => {
       console.info(
-        'Se conserva la última ubicación disponible:',
-        error.message
+        'GPS actualizado:',
+        lat,
+        lon,
+        'Precisión:',
+        pos.coords.accuracy,
+        'metros'
       );
 
-      if (!ubicacionGuardada) {
+      // Cargar siempre la posición GPS recién obtenida.
+      cargarClima(lat, lon, null, true);
+    },
+
+    (error) => {
+      console.warn('Error de GPS:', error.message);
+
+      if (placeElement) {
+        placeElement.textContent = 'No se pudo obtener el GPS';
+      }
+
+      // La ubicación anterior solo se usa como alternativa.
+      if (ubicacionGuardada) {
+        cargarClima(
+          ubicacionGuardada.lat,
+          ubicacionGuardada.lon,
+          ubicacionGuardada.lugar
+        );
+      } else {
         cargarClima(-31.42, -64.18, 'Córdoba (Predeterminado)');
       }
     },
+
     {
-      enableHighAccuracy: false,
-      timeout: 7000,
-      maximumAge: 600000
+      enableHighAccuracy: true,
+      timeout: 20000,
+      maximumAge: 0
     }
   );
 }
