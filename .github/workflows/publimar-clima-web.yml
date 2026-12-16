@@ -16,34 +16,44 @@ jobs:
       - name: Descargar repositorio
         uses: actions/checkout@v4
         with:
+          ref: main
           fetch-depth: 0
 
       - name: Comparar laboratorio con web normal
         id: cambios
         shell: bash
         run: |
-          git fetch origin main
+          set -euo pipefail
 
           mkdir -p /tmp/climag-publicacion
 
-          git diff --name-only \
-            --diff-filter=ACMRT \
-            origin/main...HEAD \
-            -- docs/testing/ > /tmp/climag-archivos.txt
+          archivos=0
 
-          while IFS= read -r file; do
-            [ -z "$file" ] && continue
-
+          while IFS= read -r -d '' file; do
             relative="${file#docs/testing/}"
             destination="docs/$relative"
 
-            mkdir -p "$(dirname "$destination")"
-            cp "$file" "$destination"
+            # No publicar copias de seguridad.
+            case "$relative" in
+              *.bak|*.backup|*.orig|*~|*.pre-*|*.cgi-backup)
+                echo "Omitido (copia de seguridad): $file"
+                continue
+                ;;
+            esac
 
-            echo "Preparado: $destination"
-          done < /tmp/climag-archivos.txt
+            # Copiar únicamente archivos nuevos o diferentes.
+            if [ ! -f "$destination" ] || ! cmp -s "$file" "$destination"; then
+              mkdir -p "$(dirname "$destination")"
+              cp "$file" "$destination"
 
-          if [ -s /tmp/climag-archivos.txt ]; then
+              echo "Preparado: $destination"
+              archivos=$((archivos + 1))
+            fi
+          done < <(find docs/testing -type f -print0)
+
+          echo "Archivos preparados: $archivos"
+
+          if [ "$archivos" -gt 0 ]; then
             echo "hay_cambios=true" >> "$GITHUB_OUTPUT"
           else
             echo "hay_cambios=false" >> "$GITHUB_OUTPUT"
@@ -61,14 +71,14 @@ jobs:
           body: |
             ## Propuesta de publicación
 
-            Esta propuesta contiene únicamente archivos nuevos o
-            modificados de docs/testing/.
+            Archivos nuevos o modificados de docs/testing/
+            copiados a docs/.
 
             - No se publicaron cambios automáticamente.
-            - Los archivos eliminados no se borran.
-            - Revisar los cambios antes de fusionar.
+            - No se eliminan archivos de docs/.
+            - Se excluyen las copias de seguridad.
+            - La publicación requiere aprobación manual.
 
-            La publicación requiere aprobación manual.
           commit-message: "Publicar cambios aprobados de Clima G"
           add-paths: |
             docs/**
