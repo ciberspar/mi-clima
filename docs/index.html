@@ -18,6 +18,7 @@
   "alternateName": ["ClimaG", "Clima G App"],
   "url": "https://climag.duckdns.org/"
 }
+
 </script>
 
 <meta name="description" content="Clima G: condiciones actuales, pronóstico, calidad del aire y alertas.">
@@ -625,6 +626,42 @@
   background:var(--amber,#d6a94b);
   color:#222; font-weight:700;
 }
+
+/* Baco caminando en Clima G Intelligence */
+.cgi-turtle-track {
+  position: relative;
+  width: 100%;
+  height: 58px;
+  overflow: hidden;
+  margin: 8px 0 14px;
+  border-bottom: 3px solid #65a30d;
+}
+
+.tab-panel.active .cgi-turtle {
+  position: absolute;
+  left: 0;
+  bottom: 5px;
+  display: inline-block;
+  font-size: 34px;
+  transform-origin: center bottom;
+  animation: cgiBacoWalk 5s ease-in-out infinite alternate,
+             cgiBacoSteps .28s ease-in-out infinite;
+}
+
+@keyframes cgiBacoWalk {
+  from { left: 0; }
+  to { left: calc(100% - 42px); }
+}
+
+@keyframes cgiBacoSteps {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-5px) rotate(4deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cgi-turtle { animation: none; }
+}
+
 </style>
 <link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
 <link rel="preconnect" href="https://nominatim.openstreetmap.org" crossorigin>
@@ -727,6 +764,7 @@
         <button data-tab="semana" onclick="cambiarTab('semana')">Semana</button>
         <button data-tab="aire" onclick="cambiarTab('aire')">Aire</button>
         <button data-tab="resumen" onclick="cambiarTab('resumen')">Resumen</button>
+        <button data-tab="intelligence" onclick="cambiarTab('intelligence')">🧠 CGI</button>
       </nav>
     </div>
 
@@ -823,6 +861,34 @@
     Este resumen utiliza los datos que Clima G ya cargó para la ubicación seleccionada. Alexa se conectará por separado mediante un feed HTTPS compatible.
   </p>
 </div>
+
+    <!-- VISTA 5: CLIMA G INTELLIGENCE -->
+    <div class="body tab-panel" id="tab-intelligence">
+      <section class="summary-card">
+        <h2>🧠 Clima G Intelligence</h2>
+
+        <div class="cgi-turtle-track" aria-label="Baco caminando">
+          <span id="cgiTurtle" class="cgi-turtle">🐢</span>
+        </div>
+
+        <p>Inteligencia meteorológica propia de Clima G.</p>
+
+        <div id="cgiMessages" aria-live="polite"
+             style="min-height:120px;max-height:350px;overflow-y:auto;padding:12px;
+                    border-radius:12px;background:rgba(128,128,128,.10);">
+          <p>CGI está preparado. Preguntame por la lluvia, tormentas, frío o calor.</p>
+        </div>
+
+        <form onsubmit="preguntarCGI(event)" style="display:flex;gap:8px;margin-top:12px;">
+          <input id="cgiQuestion" type="text" maxlength="300"
+                 placeholder="Preguntale algo a CGI..."
+                 required style="flex:1;min-width:0;">
+          <button type="submit">Enviar</button>
+        </form>
+
+        <p id="cgiStatus" aria-live="polite">Motor CGI 0.1.0</p>
+      </section>
+    </div>
 
   <div class="visitas">
   👀 Visitas:
@@ -995,7 +1061,7 @@ const WEATHER_CODES = {
   61:['Lluvia ligera','🌧️'], 63:['Lluvia','🌧️'], 65:['Lluvia intensa','🌧️'],
   71:['Nevada ligera','🌨️'], 73:['Nevada','🌨️'], 75:['Nevada intensa','❄️'],
   80:['Chubascos','🌦️'], 81:['Chubascos','🌧️'], 82:['Chubascos intensos','⛈️'],
-  95:['Tormenta','⛈️'], 96:['Tormenta con granizo','⛈️'], 99:['Tormenta con granizo','⛈️']
+  95:['Tormenta','⛈️'], 96:['Granizo','🧊'], 99:['Granizo','🧊']
 };
 
 let datosClimaGlobal = null;
@@ -1197,9 +1263,19 @@ function cambiarTab(tab) {
     p.classList.remove('active');
   });
 
-  document.getElementById('tab-' + tab).classList.add('active');
-}
+  const panel = document.getElementById('tab-' + tab);
+  if (!panel) return;
 
+  panel.classList.add('active');
+
+  // CGI solo se importa cuando se abre su pestaña.
+  if (tab === 'intelligence') {
+    cargarCGI().catch(error => {
+      document.getElementById('cgiStatus').textContent =
+        'Error al cargar CGI: ' + error.message;
+    });
+  }
+}
 async function cargarClima(lat, lon, nombreLugar, esGPS = false) {
   const solicitudId = ++solicitudClimaId;
   currentLat = Number(lat);
@@ -1533,7 +1609,7 @@ function seleccionarSugerencia(lat, lon, nombre) {
 }
 
 async function fetchWeather(lat, lon){
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,surface_pressure,weather_code,cloud_cover&hourly=temperature_2m,weather_code,precipitation_probability,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,uv_index_max,sunrise,sunset,moonrise,moonset,moon_phase,weather_code&past_days=1&timezone=auto`;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure,pressure_msl,weather_code,cloud_cover,precipitation,rain,showers,snowfall,is_day&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,apparent_temperature,weather_code,precipitation_probability,precipitation,rain,showers,snowfall,snow_depth,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure,pressure_msl,cloud_cover,visibility,uv_index,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,snowfall_sum,uv_index_max,wind_speed_10m_max,sunrise,sunset,moonrise,moonset,moon_phase,weather_code&past_days=1&timezone=auto`;
   const res = await fetchConTiempo(url);
   if(!res.ok) throw new Error('weather failed: HTTP ' + res.status);
   return res.json();
@@ -2392,8 +2468,18 @@ function renderWeek(d, todayIdx = 0, hourly = null) {
 
   const rows = futureDays.map((dateStr, i) => {
     const actualIdx = todayIdx + i;
-    const [desc, emoji] =
-      WEATHER_CODES[d.weather_code[actualIdx]] || ['—', '🌡️'];
+    const hayGranizo = Boolean(
+      hourly?.time &&
+      hourly?.weather_code &&
+      hourly.time.some((hora, hIdx) =>
+        hora.startsWith(dateStr) &&
+        [96, 99].includes(Number(hourly.weather_code[hIdx]))
+      )
+    );
+
+    const [desc, emoji] = hayGranizo
+      ? ['Granizo', '🧊']
+      : (WEATHER_CODES[d.weather_code[actualIdx]] || ['—', '🌡️']);
 
     const wrapperId = `week-hourly-${actualIdx}`;
 
@@ -2535,5 +2621,62 @@ if ('serviceWorker' in navigator) {
 })();
 </script>
 
+
+<script>
+// Motor CGI: carga diferida y sin conexión a Netlify.
+let cgiEnginePromise = null;
+let cgiEngine = null;
+
+async function cargarCGI() {
+  if (!cgiEnginePromise) {
+    cgiEnginePromise = import('../cgi/core.mjs?v=0.3.0');
+  }
+
+  if (!cgiEngine) {
+    cgiEngine = await cgiEnginePromise;
+    document.getElementById('cgiStatus').textContent =
+      'CGI 0.3.0 · Motor local preparado';
+  }
+
+  return cgiEngine;
+}
+
+async function preguntarCGI(event) {
+  event.preventDefault();
+
+  const input = document.getElementById('cgiQuestion');
+  const messages = document.getElementById('cgiMessages');
+  const status = document.getElementById('cgiStatus');
+  const question = input.value.trim();
+
+  if (!question) return;
+
+  const agregarMensaje = (autor, texto) => {
+    const p = document.createElement('p');
+    p.textContent = autor + ': ' + texto;
+    messages.appendChild(p);
+    messages.scrollTop = messages.scrollHeight;
+  };
+
+  agregarMensaje('Vos', question);
+  input.value = '';
+  status.textContent = 'Baco está analizando el pronóstico...';
+
+  try {
+    if (!datosClimaGlobal?.current || !datosClimaGlobal?.hourly) {
+      throw new Error('Clima G todavía no terminó de cargar el pronóstico.');
+    }
+
+    const engine = await cargarCGI();
+    const result = engine.askCGI(question, datosClimaGlobal);
+
+    agregarMensaje('CGI', result.message);
+    status.textContent =
+      'CGI ' + result.version + ' · Análisis local terminado';
+  } catch (error) {
+    agregarMensaje('CGI', error.message);
+    status.textContent = 'No se pudo completar el análisis.';
+  }
+}</script>
 </body>
 </html>
