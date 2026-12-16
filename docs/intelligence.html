@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102b25">
+  <title>Clima G Intelligence</title>
+  <link rel="icon" href="favicon.ico">
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, sans-serif;
+      background: #102b25;
+      color: white;
+    }
+
+    main {
+      max-width: 750px;
+      margin: 50px auto;
+      padding: 20px;
+    }
+
+    .panel {
+      background: #193b32;
+      padding: 24px;
+      border-radius: 18px;
+    }
+
+    h1 { color: #7de5a1; }
+
+    textarea {
+      box-sizing: border-box;
+      width: 100%;
+      min-height: 110px;
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid #52796b;
+      background: #102b25;
+      color: white;
+      font: inherit;
+    }
+
+    button {
+      margin-top: 12px;
+      padding: 12px 20px;
+      border: 0;
+      border-radius: 10px;
+      background: #57cf83;
+      color: #102b25;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #answer {
+      margin-top: 20px;
+      white-space: pre-wrap;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="panel">
+      <h1>🌦️ Clima G Intelligence</h1>
+      <p>Inteligencia meteorológica propia de Clima G.</p>
+
+      <textarea id="question"
+        placeholder="Preguntale algo al cerebro de Clima G..."></textarea>
+
+      <button id="ask">Consultar CGI</button>
+
+      <div id="answer" aria-live="polite">
+        CGI está esperando tu pregunta.
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const question = document.getElementById("question");
+    const answer = document.getElementById("answer");
+    const button = document.getElementById("ask");
+
+    button.addEventListener("click", async () => {
+      if (!question.value.trim()) return;
+
+      answer.textContent = "Consultando Clima G Intelligence...";
+
+      try {
+        const response = await fetch(
+          "/.netlify/functions/cgi",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              question: question.value
+            })
+          }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || "Error de CGI");
+        }
+
+        answer.textContent = data.message;
+      } catch (error) {
+        answer.textContent = "No se pudo consultar CGI: " + error.message;
+      }
+    });
+  </script>
+</body>
+</html>
