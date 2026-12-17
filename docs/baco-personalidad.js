@@ -29,6 +29,10 @@
     templado: {
       original: "Clima templado. Baco realiza la inspección de rutina del balcón.",
       normal: "El clima está templado. Baco hace su inspección habitual del balcón.",
+    }, 
+    Granizo: {
+      original: "¡ALERTA IMPERIAL! ¡Cuidado todos! Se registra caída de granizo. Baco ordena resguardarse inmediatamente.",
+      normal: "¡Atención! Está cayendo granizo. Busquen refugio y eviten salir hasta que pase.",
     }
   };
 
@@ -54,7 +58,8 @@
     const codigo = Number(weatherCode);
     const uv = Number(uvIndex);
 
-    const tormentas = [95, 96, 99];
+    const tormentas = [95];
+    const granizo = [96, 99];
     const lluvias = [
       51, 53, 55, 56, 57,
       61, 63, 65, 66, 67,
@@ -63,6 +68,10 @@
 
     if (tormentas.includes(codigo)) {
       return { clave: "tormenta", emoji: "⛈️🐢" };
+    }
+
+    if (granizo.includes(codigo)) {
+      return { clave: "granizo", emoji: "🧊🐢" };
     }
 
     if (lluvias.includes(codigo)) {
