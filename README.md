@@ -91,7 +91,6 @@ El sistema de personalidad permite cambiar entre distintos estilos de comunicaci
 
 - **Original:** conserva los mensajes clásicos.
 - **Normal:** utiliza mensajes más naturales.
-- **Grosero:** utiliza expresiones humorísticas y una personalidad más atrevida.
 
 La preferencia se conserva mediante el almacenamiento local del navegador.
 
@@ -602,7 +601,7 @@ Consulta el archivo [LICENSE](https://github.com/ciberspar/mi-clima/blob/main/LI
 
 ---
 
-## AVISO
+## ⚠️ AVISO
 
 desde la version 1.40.1 baco ya no esta en modo grosero
 
