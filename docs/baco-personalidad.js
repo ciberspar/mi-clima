@@ -2,39 +2,33 @@
   "use strict";
 
   const STORAGE_KEY = "climag-baco-personalidad";
-  const ESTILOS = ["original", "normal", "grosero"];
+  const ESTILOS = ["original", "normal"];
 
   // El texto original del Decreto Imperial se conserva literalmente.
   const DECRETOS = {
     lluvia: {
       original: "Baco se resguardó en el caparazón. Repliegue táctico por lluvia.",
       normal: "Está lloviendo. Baco se refugia en su caparazón hasta que pase.",
-      grosero: "¡La puta madre, otra vez lluvia! Baco se mete en el caparazón: hoy no se moja ni por accidente."
     },
     tormenta: {
       original: "Baco se resguardó en el caparazón. Repliegue táctico por lluvia.",
       normal: "Hay tormenta eléctrica. Baco se refugia y deja la inspección para después.",
-      grosero: "¡Rayos y centellas, carajo! Baco se mete adentro. Que el cielo haga su quilombo sin él."
     },
     sol: {
       original: "Baco está tomando sol en el balcón a capacidad máxima.",
       normal: "Hace buen tiempo. Baco disfruta del sol en el balcón.",
-      grosero: "¡Qué día de puta madre! Baco se adueña del balcón y toma sol como el emperador que es."
     },
     frio: {
       original: "Fresco en la zona. Baco declaró estado de ahorro de energía.",
       normal: "Hace frío. Baco activa el modo de ahorro de energía.",
-      grosero: "¡Qué frío de mierda! Baco activa el ahorro de energía. No piensa mover ni una pata."
     },
     uv: {
       original: "UV elevado. Baco exige sombra y agua fresca para todos.",
       normal: "El índice UV está alto. Baco recomienda buscar sombra y tener agua fresca.",
-      grosero: "¡Ese UV está por las nubes, carajo! A la sombra y con agua fresca. No sean cabeza dura."
     },
     templado: {
       original: "Clima templado. Baco realiza la inspección de rutina del balcón.",
       normal: "El clima está templado. Baco hace su inspección habitual del balcón.",
-      grosero: "Por fin un clima decente, mierda. Baco sale a patrullar el balcón; alguien tiene que hacer el trabajo."
     }
   };
 

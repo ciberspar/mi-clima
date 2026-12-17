@@ -602,6 +602,12 @@ Consulta el archivo [LICENSE](https://github.com/ciberspar/mi-clima/blob/main/LI
 
 ---
 
+## AVISO
+
+desde la version 1.40.1 baco ya no esta en modo grosero
+
+---
+
 ## 🐢 El Imperio de Baco
 
 Clima G forma parte del pequeño universo tecnológico del Imperio de Baco.
