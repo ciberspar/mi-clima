@@ -49,7 +49,7 @@ jobs:
           node --check netlify/functions/resumen-semanal.mjs
           node --check netlify/functions/clima-g-core.mjs
           node --check docs/sw.js
-          node --test netlify/functions/access-token.test.mjs
+          node --test netlify/functions/access-token-test.mjs
           python3 -m json.tool docs/manifest.json > /dev/null
 
       - name: Validar integraciones y conservación de archivos
