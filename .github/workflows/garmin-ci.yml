@@ -1,0 +1,146 @@
+
+name: Garmin CI - Clima G
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "relojes/garmin/**"
+      - ".github/workflows/garmin-ci.yml"
+
+  pull_request:
+    paths:
+      - "relojes/garmin/**"
+      - ".github/workflows/garmin-ci.yml"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-simulator:
+    name: Compilar y probar Clima G - FR245
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Instalar Garmin Connect IQ SDK
+        uses: DuckSoft/setup-connectiq-actions@v1
+        with:
+          sdk-version: "9.2.0"
+          install-devices: "true"
+          install-simulator-dependencies: "true"
+
+      - name: Comprobar archivos del proyecto
+        run: |
+          test -f relojes/garmin/manifest.xml
+          test -f relojes/garmin/monkey.jungle
+          test -f relojes/garmin/source/ClimaGApp.mc
+          test -f relojes/garmin/resources/strings/strings.xml
+          test -f relojes/garmin/resources/drawables/drawables.xml
+
+      - name: Comprobar dispositivo FR245
+        run: |
+          grep -q 'id="fr245"' relojes/garmin/manifest.xml
+          echo "Dispositivo FR245 encontrado"
+
+      - name: Crear clave temporal de compilación
+        run: |
+          openssl genpkey \
+            -algorithm RSA \
+            -pkeyopt rsa_keygen_bits:4096 \
+            -out "$RUNNER_TEMP/climag-key.pem"
+
+          openssl pkcs8 \
+            -topk8 \
+            -inform PEM \
+            -outform DER \
+            -in "$RUNNER_TEMP/climag-key.pem" \
+            -out "$RUNNER_TEMP/climag-key.der" \
+            -nocrypt
+
+      - name: Compilar Clima G para FR245
+        run: |
+          mkdir -p build
+
+          monkeyc \
+            -f relojes/garmin/monkey.jungle \
+            -d fr245 \
+            -o build/ClimaG-FR245.prg \
+            -y "$RUNNER_TEMP/climag-key.der"
+
+          test -s build/ClimaG-FR245.prg
+          echo "Compilación correcta"
+
+      - name: Iniciar simulador y cargar Clima G
+        env:
+          APP_FILE: ${{ github.workspace }}/build/ClimaG-FR245.prg
+        run: |
+          set -euo pipefail
+
+          test -s "$APP_FILE"
+
+          timeout --signal=TERM --kill-after=10s 120s \
+            xvfb-run -a \
+            dbus-run-session -- \
+            bash -euo pipefail -c '
+              simulator_pid=""
+
+              cleanup() {
+                if [ -n "$simulator_pid" ]; then
+                  kill "$simulator_pid" 2>/dev/null || true
+                  wait "$simulator_pid" 2>/dev/null || true
+                fi
+              }
+
+              trap cleanup EXIT
+
+              "$CONNECT_IQ_HOME/bin/simulator" &
+              simulator_pid=$!
+
+              ready=false
+
+              for attempt in $(seq 1 60); do
+                if ! kill -0 "$simulator_pid" 2>/dev/null; then
+                  echo "ERROR: el simulador se cerró"
+                  exit 1
+                fi
+
+                if (: > /dev/tcp/127.0.0.1/1234) 2>/dev/null; then
+                  ready=true
+                  break
+                fi
+
+                sleep 0.5
+              done
+
+              if [ "$ready" != true ]; then
+                echo "ERROR: el simulador no respondió"
+                exit 1
+              fi
+
+              echo "Simulador iniciado correctamente"
+              monkeydo "$APP_FILE" fr245
+
+              echo "Comando de carga de Clima G ejecutado"
+            '
+
+      - name: Guardar compilación
+        uses: actions/upload-artifact@v4
+        with:
+          name: Clima-G-FR245
+          path: build/ClimaG-FR245.prg
+          if-no-files-found: error
+          retention-days: 14
+
