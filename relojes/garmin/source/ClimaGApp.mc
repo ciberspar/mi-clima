@@ -9,7 +9,7 @@ class ClimaGApp extends Application.AppBase {
     }
 
     function getInitialView() {
-        return [new ClimaGView(), null];
+        return [new ClimaGView()];
     }
 }
 
@@ -31,7 +31,7 @@ class ClimaGView extends WatchUi.View {
         var alto = dc.getHeight();
 
         dc.setColor(
-            Graphics.COLOR_CYAN,
+            Graphics.COLOR_BLUE,
             Graphics.COLOR_DK_BLUE
         );
 
@@ -65,7 +65,7 @@ class ClimaGView extends WatchUi.View {
         );
 
         dc.setColor(
-            Graphics.COLOR_CYAN,
+            Graphics.COLOR_BLUE,
             Graphics.COLOR_DK_BLUE
         );
 
