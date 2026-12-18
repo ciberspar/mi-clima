@@ -11,7 +11,7 @@ No necesitás ser un experto para participar.
 - ¿Sabés programar? Enviá un Pull Request.
 - ¿Querés experimentar? Hacé un Fork.
 
-Cada contribución cuenta. 🐢
+Cada contribución cuenta. 🐢 Sin importar si usas IA todo se acepta
 
 [![Clima Alertas](https://img.shields.io/github/actions/workflow/status/ciberspar/mi-clima/clima-alerta.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=Clima%20Alertas)](https://github.com/ciberspar/mi-clima/actions/workflows/clima-alerta.yml)
 [![Baco Report](https://img.shields.io/github/actions/workflow/status/ciberspar/mi-clima/baco-report.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=Baco%20Report)](https://github.com/ciberspar/mi-clima/actions/workflows/baco-report.yml)
