@@ -20,20 +20,36 @@ permissions:
   contents: read
 
 jobs:
-  build-and-simulator:
-    name: Compilar y probar Clima G - FR245
+  build-and-test:
+    name: Clima G - FR245
     runs-on: ubuntu-22.04
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - name: Descargar repositorio
         uses: actions/checkout@v4
 
-      - name: Instalar Java
+      - name: Instalar Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+
+      - name: Instalar dependencias del simulador
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.0-37 \
+            libjavascriptcoregtk-4.0-18 \
+            libsoup2.4-1 \
+            libsecret-1-0 \
+            libgtk-3-0 \
+            libxkbcommon0 \
+            libsm6 \
+            xvfb \
+            dbus-x11
+
+          ldconfig -p | grep -F "libwebkit2gtk-4.0.so.37"
 
       - name: Instalar Garmin Connect IQ SDK
         uses: DuckSoft/setup-connectiq-actions@v1
@@ -42,20 +58,113 @@ jobs:
           install-devices: "true"
           install-simulator-dependencies: "true"
 
-      - name: Comprobar archivos del proyecto
+      - name: Comprobar herramientas Garmin
         run: |
+          set -e
+          command -v monkeyc
+          command -v monkeydo
+          test -x "$CONNECT_IQ_HOME/bin/simulator"
+          monkeyc --version
+
+      - name: Comprobar estructura del proyecto
+        run: |
+          set -e
+
           test -f relojes/garmin/manifest.xml
           test -f relojes/garmin/monkey.jungle
           test -f relojes/garmin/source/ClimaGApp.mc
           test -f relojes/garmin/resources/strings/strings.xml
           test -f relojes/garmin/resources/drawables/drawables.xml
+          test -f relojes/garmin/resources/drawables/launcher_icon.png
 
-      - name: Comprobar dispositivo FR245
+          echo "Estructura correcta"
+
+      - name: Validar XML y configuración Garmin
         run: |
-          grep -q 'id="fr245"' relojes/garmin/manifest.xml
-          echo "Dispositivo FR245 encontrado"
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
 
-      - name: Crear clave temporal de compilación
+          root = Path("relojes/garmin")
+          ns = {"iq": "http://www.garmin.com/xml/connectiq"}
+
+          manifest = ET.parse(root / "manifest.xml").getroot()
+          app = manifest.find("iq:application", ns)
+
+          assert app is not None, "No existe iq:application"
+          assert app.attrib.get("entry") == "ClimaGApp"
+          assert app.attrib.get("type") == "widget"
+
+          products = app.find("iq:products", ns)
+          assert products is not None
+          assert any(
+              p.attrib.get("id") == "fr245"
+              for p in products.findall("iq:product", ns)
+          ), "El FR245 no está declarado"
+
+          permissions = app.find("iq:permissions", ns)
+          assert permissions is not None
+          assert any(
+              p.attrib.get("id") == "Communications"
+              for p in permissions.findall("iq:uses-permission", ns)
+          ), "Falta el permiso Communications"
+
+          strings = ET.parse(
+              root / "resources/strings/strings.xml"
+          ).getroot()
+
+          assert any(
+              s.attrib.get("id") == "AppName"
+              and (s.text or "").strip() == "Clima G"
+              for s in strings.findall("string")
+          ), "Nombre de aplicación incorrecto"
+
+          drawables = ET.parse(
+              root / "resources/drawables/drawables.xml"
+          ).getroot()
+
+          icon = next(
+              (
+                  d for d in drawables.findall("bitmap")
+                  if d.attrib.get("id") == "LauncherIcon"
+              ),
+              None
+          )
+
+          assert icon is not None, "Falta LauncherIcon"
+          icon_path = root / "resources/drawables" / icon.attrib["filename"]
+          assert icon_path.is_file(), "No existe el icono"
+
+          png_signature = b"\x89PNG\r\n\x1a\n"
+          assert icon_path.read_bytes().startswith(png_signature), \
+              "El icono no es un PNG válido"
+
+          ET.parse(root / "resources/strings/strings.xml")
+          ET.parse(root / "resources/drawables/drawables.xml")
+
+          print("XML correcto")
+          print("FR245 declarado")
+          print("Permisos correctos")
+          print("Nombre y recursos correctos")
+          print("Icono PNG válido")
+          PY
+
+      - name: Comprobar código Monkey C
+        run: |
+          set -e
+
+          SOURCE="relojes/garmin/source/ClimaGApp.mc"
+
+          grep -q "class ClimaGApp" "$SOURCE"
+          grep -q "class ClimaGView" "$SOURCE"
+          grep -q "function getInitialView" "$SOURCE"
+          grep -q "function onUpdate" "$SOURCE"
+          grep -q "CLIMA G" "$SOURCE"
+          grep -q "Córdoba" "$SOURCE"
+
+          echo "Comprobaciones de código correctas"
+
+      - name: Crear clave temporal de CI
         run: |
           openssl genpkey \
             -algorithm RSA \
@@ -70,20 +179,39 @@ jobs:
             -out "$RUNNER_TEMP/climag-key.der" \
             -nocrypt
 
+          test -s "$RUNNER_TEMP/climag-key.der"
+
       - name: Compilar Clima G para FR245
         run: |
-          mkdir -p build
+          set -e
+
+          mkdir -p build/logs
 
           monkeyc \
             -f relojes/garmin/monkey.jungle \
             -d fr245 \
             -o build/ClimaG-FR245.prg \
-            -y "$RUNNER_TEMP/climag-key.der"
+            -y "$RUNNER_TEMP/climag-key.der" \
+            2>&1 | tee build/logs/compilacion.log
 
           test -s build/ClimaG-FR245.prg
-          echo "Compilación correcta"
 
-      - name: Iniciar simulador y cargar Clima G
+          echo "Compilación correcta"
+          ls -lh build/ClimaG-FR245.prg
+
+      - name: Comprobar bibliotecas del simulador
+        run: |
+          set -e
+
+          ldd "$CONNECT_IQ_HOME/bin/simulator" \
+            | tee build/logs/bibliotecas.log
+
+          if grep -q "not found" build/logs/bibliotecas.log; then
+            echo "Faltan bibliotecas del simulador"
+            exit 1
+          fi
+
+      - name: Probar inicio y carga en simulador FR245
         env:
           APP_FILE: ${{ github.workspace }}/build/ClimaG-FR245.prg
         run: |
@@ -91,56 +219,76 @@ jobs:
 
           test -s "$APP_FILE"
 
-          timeout --signal=TERM --kill-after=10s 120s \
-            xvfb-run -a \
+          timeout --signal=TERM --kill-after=10s 150s \
+            xvfb-run -a -s "-screen 0 1280x1024x24" \
             dbus-run-session -- \
             bash -euo pipefail -c '
-              simulator_pid=""
+              SIM_LOG="build/logs/simulador.log"
+              APP_LOG="build/logs/carga.log"
+              SIM_PID=""
 
               cleanup() {
-                if [ -n "$simulator_pid" ]; then
-                  kill "$simulator_pid" 2>/dev/null || true
-                  wait "$simulator_pid" 2>/dev/null || true
+                if [ -n "$SIM_PID" ]; then
+                  kill "$SIM_PID" 2>/dev/null || true
+                  wait "$SIM_PID" 2>/dev/null || true
                 fi
               }
 
               trap cleanup EXIT
 
-              "$CONNECT_IQ_HOME/bin/simulator" &
-              simulator_pid=$!
+              "$CONNECT_IQ_HOME/bin/simulator" \
+                > "$SIM_LOG" 2>&1 &
+              SIM_PID=$!
 
-              ready=false
+              READY=false
 
               for attempt in $(seq 1 60); do
-                if ! kill -0 "$simulator_pid" 2>/dev/null; then
-                  echo "ERROR: el simulador se cerró"
+                if ! kill -0 "$SIM_PID" 2>/dev/null; then
+                  echo "El simulador se cerró inesperadamente"
+                  cat "$SIM_LOG"
                   exit 1
                 fi
 
                 if (: > /dev/tcp/127.0.0.1/1234) 2>/dev/null; then
-                  ready=true
+                  READY=true
                   break
                 fi
 
                 sleep 0.5
               done
 
-              if [ "$ready" != true ]; then
-                echo "ERROR: el simulador no respondió"
+              if [ "$READY" != true ]; then
+                echo "El simulador no respondió"
+                cat "$SIM_LOG"
                 exit 1
               fi
 
-              echo "Simulador iniciado correctamente"
-              monkeydo "$APP_FILE" fr245
+              echo "Simulador iniciado"
 
-              echo "Comando de carga de Clima G ejecutado"
+              "$CONNECT_IQ_HOME/bin/monkeydo" \
+                "$APP_FILE" fr245 \
+                2>&1 | tee "$APP_LOG"
+
+              echo "Carga de Clima G completada"
             '
 
-      - name: Guardar compilación
+      - name: Verificar artefacto compilado
+        if: success()
+        run: |
+          set -e
+          test -s build/ClimaG-FR245.prg
+          sha256sum build/ClimaG-FR245.prg \
+            | tee build/logs/sha256.txt
+
+          echo "Artefacto verificado"
+
+      - name: Guardar compilación y registros
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Clima-G-FR245
-          path: build/ClimaG-FR245.prg
-          if-no-files-found: error
+          name: Clima-G-FR245-${{ github.run_number }}
+          path: |
+            build/ClimaG-FR245.prg
+            build/logs/
+          if-no-files-found: warn
           retention-days: 14
-
