@@ -673,6 +673,109 @@
   .cgi-turtle { animation: none; }
 }
 
+
+/* Detalle diario de Clima G */
+.climag-day-detail {
+  margin: 12px 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--ink);
+  animation: fadeIn .2s ease-out;
+}
+.climag-day-detail[hidden] { display: none; }
+.climag-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.climag-detail-title {
+  margin: 0;
+  font-size: 1.15rem;
+  text-transform: capitalize;
+}
+.climag-detail-close {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--sky-800);
+  color: #fff;
+  font-size: 1.35rem;
+  cursor: pointer;
+}
+.climag-detail-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 18px;
+}
+.climag-detail-stat {
+  padding: 11px;
+  border-radius: 12px;
+  background: var(--mist);
+  min-width: 0;
+}
+.climag-detail-stat small {
+  display: block;
+  color: var(--muted);
+  font-size: .7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.climag-detail-stat strong {
+  display: block;
+  margin-top: 4px;
+  font-size: .95rem;
+  overflow-wrap: anywhere;
+}
+.climag-timeline-title {
+  margin: 18px 0 10px;
+  font-size: .95rem;
+}
+.climag-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.climag-timeline-hour {
+  display: grid;
+  grid-template-columns: 52px 34px minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  padding: 11px;
+  border-radius: 12px;
+  background: var(--mist);
+}
+.climag-timeline-time {
+  font-weight: 800;
+  font-size: .82rem;
+}
+.climag-timeline-emoji {
+  font-size: 1.35rem;
+  text-align: center;
+}
+.climag-timeline-info {
+  min-width: 0;
+  font-size: .8rem;
+  line-height: 1.55;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.climag-timeline-info strong {
+  color: var(--ink);
+  font-size: .95rem;
+}
+.climag-detail-note {
+  color: var(--muted);
+  font-size: .8rem;
+  line-height: 1.5;
+}
+
 </style>
 <link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
 <link rel="preconnect" href="https://nominatim.openstreetmap.org" crossorigin>
@@ -841,6 +944,9 @@
     <!-- VISTA 2: SEMANA -->
     <div class="week-list tab-panel" id="tab-semana">
       <div id="weekList"></div>
+    <section id="climag-day-detail" class="climag-day-detail"
+      aria-live="polite" hidden></section>
+
       <button class="btn" style="margin-top: 14px;" onclick="actualizarClimaActual()">Actualizar clima</button>
     </div>
 
@@ -2330,6 +2436,7 @@ function escucharResumenClimaG() {
 }
 
 function renderWeather(data, place){
+  datosClimaGlobal = data;
   const c = data.current;
   const d = data.daily;
 
@@ -2406,6 +2513,145 @@ function renderWeather(data, place){
     renderWeek(d, todayIdx, data.hourly);
     renderAdverseAlerts(data.hourly, d.time[todayIdx], dataTimeISO);
     renderHourly(data.hourly, dataTimeISO);
+  }
+}
+
+
+function abrirDetalleDia(fecha) {
+  const datos = datosClimaGlobal;
+  const detalle = document.getElementById('climag-day-detail');
+  const lista = document.getElementById('weekList');
+
+  if (!datos?.daily || !datos?.hourly || !detalle || !lista) return;
+
+  const d = datos.daily;
+  const h = datos.hourly;
+  const idx = d.time?.findIndex(x => x === fecha) ?? -1;
+  if (idx < 0) return;
+
+  const numero = (valor, decimales = 0) => {
+    const n = Number(valor);
+    return Number.isFinite(n) ? n.toFixed(decimales).replace('.', ',') : '—';
+  };
+
+  const texto = (valor, unidad = '') =>
+    valor === null || valor === undefined || !Number.isFinite(Number(valor))
+      ? '—'
+      : numero(valor) + unidad;
+
+  const [descripcion, emoji] =
+    WEATHER_CODES[d.weather_code[idx]] || ['Condiciones variables', '🌡️'];
+
+  const fechaBonita = new Date(fecha + 'T12:00:00').toLocaleDateString(
+    'es-AR',
+    { weekday: 'long', day: 'numeric', month: 'long' }
+  );
+
+  const salida = (valor, unidad = '') =>
+    escapeHTML(texto(valor, unidad));
+
+  const estadisticas = [
+    ['Máxima', salida(d.temperature_2m_max?.[idx], '°')],
+    ['Mínima', salida(d.temperature_2m_min?.[idx], '°')],
+    ['Precipitación', salida(d.precipitation_sum?.[idx], ' mm')],
+    ['Probabilidad de lluvia', salida(d.precipitation_probability_max?.[idx], '%')],
+    ['Viento máximo', salida(d.wind_speed_10m_max?.[idx], ' km/h')],
+    ['Índice UV máximo', salida(d.uv_index_max?.[idx])],
+    ['Nieve', salida(d.snowfall_sum?.[idx], ' cm')],
+    ['Amanecer', escapeHTML(fmtHora(d.sunrise?.[idx]))],
+    ['Atardecer', escapeHTML(fmtHora(d.sunset?.[idx]))],
+    ['Salida de la luna', escapeHTML(fmtHora(d.moonrise?.[idx]))],
+    ['Puesta de la luna', escapeHTML(fmtHora(d.moonset?.[idx]))]
+  ];
+
+  const resumen = estadisticas.map(([nombre, valor]) => `
+    <div class="climag-detail-stat">
+      <small>${nombre}</small>
+      <strong>${valor}</strong>
+    </div>
+  `).join('');
+
+  const horas = [];
+  for (let i = 0; i < h.time.length; i++) {
+    if (!h.time[i].startsWith(fecha)) continue;
+
+    const codigo = h.weather_code?.[i];
+    const [descHora, emojiHora] =
+      WEATHER_CODES[codigo] || ['Condiciones variables', '🌡️'];
+
+    const detallesHora = [
+      `Sensación: ${salida(h.apparent_temperature?.[i], '°')}`,
+      `Humedad: ${salida(h.relative_humidity_2m?.[i], '%')}`,
+      `Lluvia: ${salida(h.precipitation?.[i], ' mm')}`,
+      `Probabilidad: ${salida(h.precipitation_probability?.[i], '%')}`,
+      `Viento: ${salida(h.wind_speed_10m?.[i], ' km/h')}`,
+      `Ráfagas: ${salida(h.wind_gusts_10m?.[i], ' km/h')}`,
+      `Presión: ${salida(h.surface_pressure?.[i], ' hPa')}`,
+      `Punto de rocío: ${salida(h.dew_point_2m?.[i], '°')}`,
+      `Nubosidad: ${salida(h.cloud_cover?.[i], '%')}`,
+      `Visibilidad: ${salida(
+        Number.isFinite(Number(h.visibility?.[i]))
+          ? Number(h.visibility[i]) / 1000
+          : null,
+        ' km'
+      )}`,
+      `UV: ${salida(h.uv_index?.[i])}`,
+      `Nieve: ${salida(h.snowfall?.[i], ' cm')}`
+    ];
+
+    horas.push(`
+      <article class="climag-timeline-hour">
+        <div class="climag-timeline-time">
+          ${escapeHTML(h.time[i].slice(11, 16))}
+        </div>
+        <div class="climag-timeline-emoji">${emojiHora}</div>
+        <div class="climag-timeline-info">
+          <strong>${escapeHTML(texto(h.temperature_2m?.[i], '°'))}</strong>
+          · ${escapeHTML(descHora)}
+          <br>${detallesHora.join(' · ')}
+        </div>
+      </article>
+    `);
+  }
+
+  detalle.innerHTML = `
+    <header class="climag-detail-header">
+      <div>
+        <h2 class="climag-detail-title">${escapeHTML(fechaBonita)}</h2>
+        <div>${emoji} ${escapeHTML(descripcion)}</div>
+      </div>
+      <button type="button" class="climag-detail-close"
+        onclick="cerrarDetalleDia()" aria-label="Volver a la semana">×</button>
+    </header>
+
+    <div class="climag-detail-summary">${resumen}</div>
+
+    <h3 class="climag-timeline-title">🕒 Pronóstico durante el día</h3>
+    <div class="climag-timeline">
+      ${horas.length ? horas.join('') :
+        '<p class="climag-detail-note">No hay datos horarios disponibles para este día.</p>'}
+    </div>
+    <p class="climag-detail-note">
+      Pronóstico de Clima G. Los valores corresponden a las horas disponibles.
+    </p>
+  `;
+
+  lista.hidden = true;
+  detalle.hidden = false;
+  detalle.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function cerrarDetalleDia() {
+  const detalle = document.getElementById('climag-day-detail');
+  const lista = document.getElementById('weekList');
+
+  if (detalle) {
+    detalle.hidden = true;
+    detalle.innerHTML = '';
+  }
+  if (lista) {
+    lista.hidden = false;
+    lista.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 }
 
@@ -2535,7 +2781,9 @@ function renderWeek(d, todayIdx = 0, hourly = null) {
         data-min="${min}"
         style="animation-delay:${Math.min(i * 45, 180)}ms">
 
-        <div class="day-row" onclick="toggleSemanaHoras('${wrapperId}')">
+        <div class="day-row" role="button" tabindex="0"
+          onclick="abrirDetalleDia('${dateStr}')"
+          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirDetalleDia('${dateStr}')}">
           <div class="day-name">${escapeHTML(fmtDiaSemana(dateStr, i))}</div>
           <div class="day-emoji">${emoji}</div>
           <div class="day-precip">${d.precipitation_sum[actualIdx]} mm</div>
