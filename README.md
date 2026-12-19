@@ -27,6 +27,7 @@ Cada contribución cuenta. 🐢 Sin importar si usas IA todo se acepta
 [![Licencia MIT](https://img.shields.io/badge/Licencia-MIT-green?style=for-the-badge&logo=opensourceinitiative&logoColor=white)](https://github.com/ciberspar/mi-clima/blob/main/LICENSE)
 [![Repositorio GitHub](https://img.shields.io/badge/GitHub-mi--clima-black?style=for-the-badge&logo=github)](https://github.com/ciberspar/mi-clima)
 [![Visitas GoatCounter](https://gero.goatcounter.com/counter/TOTAL.svg)](https://gero.goatcounter.com)
+[![Netlify Status](https://api.netlify.com/api/v1/badges/3321d335-2824-4b0d-a6d6-3836eb9fd1b7/deploy-status)](https://app.netlify.com/projects/radiant-meringue-1bb8c2/deploys)
 
 **Clima G** es un proyecto meteorológico multiplataforma que reúne información del tiempo, pronósticos, alertas, datos ambientales y herramientas propias. Está desarrollado para funcionar en la web, como aplicación progresiva y en plataformas de escritorio y móviles.
 
