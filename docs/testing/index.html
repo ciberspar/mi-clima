@@ -907,6 +907,8 @@
             <button class="active" onclick="cambiarVistaHoraria('temp', this)" aria-label="Ver temperatura por hora">☁️</button>
             <button onclick="cambiarVistaHoraria('lluvia', this)" aria-label="Ver lluvia por hora">💧</button>
             <button onclick="cambiarVistaHoraria('viento', this)" aria-label="Ver viento por hora">🌬️</button>
+            <button onclick="cambiarVistaHoraria('sensacion', this)" aria-label="Ver sensación térmica por hora">🌡️</button>
+            <button onclick="cambiarVistaHoraria('visibilidad', this)" aria-label="Ver visibilidad por hora">👁️</button>
           </div>
         </div>
         <div class="hourly-scroll" id="hourlyScroll"></div>
@@ -2377,8 +2379,15 @@ function cambiarVistaHoraria(tipo, btn){
   document.querySelectorAll('.hourly-toggles button').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
   vistaHorariaActual = tipo;
-  document.getElementById('hourlyTitle').textContent = tipo === 'temp' ? "Estado del clima" : tipo === 'lluvia' ? "Precipitación" : "Viento";
-  document.getElementById('hourlySub').textContent = tipo === 'temp' ? `Temperatura (°${unidadActual})` : tipo === 'lluvia' ? "Prob. de lluvia (%)" : "Velocidad (km/h)";
+  const titulos = {
+    temp: ["Estado del clima", `Temperatura (°${unidadActual})`],
+    lluvia: ["Precipitación", "Prob. de lluvia (%)"],
+    viento: ["Viento", "Velocidad (km/h)"],
+    sensacion: ["Sensación térmica", `Sensación (°${unidadActual})`],
+    visibilidad: ["Visibilidad", "Distancia (km)"]
+  };
+  document.getElementById('hourlyTitle').textContent = titulos[tipo][0];
+  document.getElementById('hourlySub').textContent = titulos[tipo][1];
   if(datosClimaGlobal) renderHourly(datosClimaGlobal.hourly, datosClimaGlobal.current.time);
 }
 
@@ -2406,6 +2415,15 @@ function renderHourly(hourly, currentDataTimeISO){
       valorTexto = hourly.precipitation_probability[idx] + '%';
     } else if(vistaHorariaActual === 'viento') {
       valorTexto = Math.round(hourly.wind_speed_10m[idx]) + ' km/h';
+    } else if(vistaHorariaActual === 'sensacion') {
+      iconoHTML = '🌡️';
+      valorTexto = convertirTemp(hourly.apparent_temperature[idx]) + '°';
+    } else if(vistaHorariaActual === 'visibilidad') {
+      iconoHTML = '👁️';
+      const metros = hourly.visibility?.[idx];
+      valorTexto = Number.isFinite(metros)
+        ? (metros / 1000).toFixed(1).replace('.', ',') + ' km'
+        : '—';
     }
 
     return `<div class="hour-col">
