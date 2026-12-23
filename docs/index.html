@@ -776,6 +776,11 @@
   line-height: 1.5;
 }
 
+
+  
+
+
+#feelsIcon { display: none !important; }
 </style>
 <link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
 <link rel="preconnect" href="https://nominatim.openstreetmap.org" crossorigin>
@@ -811,6 +816,9 @@
     <div class="menu-item" onclick="window.open('https://github.com/ciberspar/mi-clima/wiki', '_blank', 'noopener')"><span>📚 Wiki y guías</span></div>
     <div class="menu-item" onclick="cambiarUnidad('C')"><span>°C Celsius</span><span class="check" id="checkC">✓</span></div>
     <div class="menu-item" onclick="cambiarUnidad('F')"><span>°F Fahrenheit</span><span class="check" id="checkF" style="display:none;">✓</span></div>
+    <div class="menu-item" style="cursor:default;font-weight:700;">📏 Unidad de distancia</div>
+    <div class="menu-item" onclick="cambiarUnidadDistancia('km')"><span>Kilómetros (km)</span><span class="check" id="checkKm">✓</span></div>
+    <div class="menu-item" onclick="cambiarUnidadDistancia('mi')"><span>Millas (mi)</span><span class="check" id="checkMi" style="display:none;">✓</span></div>
     <div class="menu-item menu-item-github"
      onclick="window.open('https://github.com/ciberspar/mi-clima/discussions', '_blank', 'noopener,noreferrer')">
   💬 Hacé una discusión en GitHub y compartí tus ideas con la comunidad.
@@ -899,6 +907,8 @@
             <button class="active" onclick="cambiarVistaHoraria('temp', this)" aria-label="Ver temperatura por hora">☁️</button>
             <button onclick="cambiarVistaHoraria('lluvia', this)" aria-label="Ver lluvia por hora">💧</button>
             <button onclick="cambiarVistaHoraria('viento', this)" aria-label="Ver viento por hora">🌬️</button>
+            <button onclick="cambiarVistaHoraria('sensacion', this)" aria-label="Ver sensación térmica por hora">🌡️</button>
+            <button onclick="cambiarVistaHoraria('visibilidad', this)" aria-label="Ver visibilidad por hora">👁️</button>
           </div>
         </div>
         <div class="hourly-scroll" id="hourlyScroll"></div>
@@ -925,12 +935,21 @@
       </div>
 
       <div class="stats">
-        <div class="stat"><div class="label">Sensación</div><div class="value" id="feels">--°</div></div>
+        <div class="stat">
+          <div class="label"><span id="feelsIcon">🌡️</span> Sensación térmica</div>
+          <div class="value" id="feels">--°</div>
+          
+        </div>
+        <div class="stat">
+          <div class="label">Visibilidad</div>
+          <div class="value" id="visibility">--</div>
+          
+        </div>
         <div class="stat"><div class="label">Humedad</div><div class="value" id="humidity">--%</div></div>
         <div class="stat"><div class="label">Viento</div><div class="value" id="wind">-- km/h</div></div>
         <div class="stat"><div class="label">Máx / Mín</div><div class="value" id="maxmin">--° / --°</div></div>
         <div class="stat"><div class="label">Precipitación</div><div class="value" id="precip">-- mm</div></div>
-        <div class="stat"><div class="label">Presión</div><div class="value" id="pressure">-- hPa</div></div>
+        <div class="stat"><div class="label">Presión atmosférica</div><div class="value" id="pressure">-- hPa</div></div>
         <div class="stat" style="grid-column: span 3;"><div class="label">Índice UV</div><div class="value" id="uv">--</div></div>
 
         <div class="stat stat-alert alert-verde" id="alertCard">
@@ -1188,6 +1207,8 @@ let datosClimaGlobal = null;
 let vistaHorariaActual = 'temp';
 let unidadActual = 'C';
 try { unidadActual = localStorage.getItem('clima_unidad') || 'C'; } catch(e) {}
+let unidadDistanciaActual = 'km';
+try { unidadDistanciaActual = localStorage.getItem('clima_distancia') || 'km'; } catch(e) {}
 let editandoLista = false;
 let ubicacionGPSData = null;
 let currentLat = -31.42, currentLon = -64.18;
@@ -1353,6 +1374,47 @@ function cambiarUnidad(unidad) {
 function convertirTemp(celsius) {
   if (unidadActual === 'F') return Math.round(celsius * 9/5 + 32);
   return Math.round(celsius);
+}
+
+function cambiarUnidadDistancia(unidad) {
+  unidadDistanciaActual = unidad;
+  try { localStorage.setItem('clima_distancia', unidad); } catch(e) {}
+
+  document.getElementById('checkKm').style.display = unidad === 'km' ? 'inline' : 'none';
+  document.getElementById('checkMi').style.display = unidad === 'mi' ? 'inline' : 'none';
+  document.getElementById('menuConfig').classList.remove('active');
+
+  if (datosClimaGlobal) {
+    renderWeather(datosClimaGlobal, document.getElementById('place').textContent);
+  }
+}
+
+function actualizarVisibilidadActual(data) {
+  const h = data.hourly;
+  const hora = data.current?.time;
+  const indice = h?.time?.indexOf(hora) ?? -1;
+  const metros = indice >= 0 ? Number(h.visibility?.[indice]) : NaN;
+
+  const valor = document.getElementById('visibility');
+  const descripcion = document.getElementById('visibilityDesc');
+  if (!valor || !descripcion) return;
+
+  if (!Number.isFinite(metros)) {
+    valor.textContent = '—';
+    descripcion.textContent = 'Sin datos disponibles';
+    return;
+  }
+
+  const km = metros / 1000;
+  const distancia = unidadDistanciaActual === 'mi' ? km * 0.621371 : km;
+  const unidad = unidadDistanciaActual === 'mi' ? 'mi' : 'km';
+
+  valor.textContent = distancia.toFixed(1).replace('.', ',') + ' ' + unidad;
+
+  if (km >= 10) descripcion.textContent = 'Visibilidad buena';
+  else if (km >= 4) descripcion.textContent = 'Visibilidad moderada';
+  else if (km >= 1) descripcion.textContent = 'Visibilidad reducida';
+  else descripcion.textContent = 'Visibilidad muy reducida';
 }
 
 function abrirListaCiudades() {
@@ -1775,7 +1837,7 @@ function calcularDiferenciaAyer(hourly, currentTemp) {
     const diffActual = currentTemp - tempAyer;
     const diffAbs = Math.abs(convertirTemp(currentTemp) - convertirTemp(tempAyer));
 
-    if (diffAbs === 0) el.textContent = `🌡️ Temperatura similar a la de ayer`;
+    if (diffAbs === 0) el.textContent = `Temperatura similar a la de ayer`;
     else if (diffActual > 0) el.textContent = `🔥 ${diffAbs}° más caluroso que ayer`;
     else el.textContent = `❄️ ${diffAbs}° más fresco que ayer`;
     el.style.display = 'inline-block';
@@ -2317,8 +2379,15 @@ function cambiarVistaHoraria(tipo, btn){
   document.querySelectorAll('.hourly-toggles button').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
   vistaHorariaActual = tipo;
-  document.getElementById('hourlyTitle').textContent = tipo === 'temp' ? "Estado del clima" : tipo === 'lluvia' ? "Precipitación" : "Viento";
-  document.getElementById('hourlySub').textContent = tipo === 'temp' ? `Temperatura (°${unidadActual})` : tipo === 'lluvia' ? "Prob. de lluvia (%)" : "Velocidad (km/h)";
+  const titulos = {
+    temp: ["Estado del clima", `Temperatura (°${unidadActual})`],
+    lluvia: ["Precipitación", "Prob. de lluvia (%)"],
+    viento: ["Viento", "Velocidad (km/h)"],
+    sensacion: ["Sensación térmica", `Sensación (°${unidadActual})`],
+    visibilidad: ["Visibilidad", "Distancia (km)"]
+  };
+  document.getElementById('hourlyTitle').textContent = titulos[tipo][0];
+  document.getElementById('hourlySub').textContent = titulos[tipo][1];
   if(datosClimaGlobal) renderHourly(datosClimaGlobal.hourly, datosClimaGlobal.current.time);
 }
 
@@ -2346,6 +2415,15 @@ function renderHourly(hourly, currentDataTimeISO){
       valorTexto = hourly.precipitation_probability[idx] + '%';
     } else if(vistaHorariaActual === 'viento') {
       valorTexto = Math.round(hourly.wind_speed_10m[idx]) + ' km/h';
+    } else if(vistaHorariaActual === 'sensacion') {
+      iconoHTML = '🌡️';
+      valorTexto = convertirTemp(hourly.apparent_temperature[idx]) + '°';
+    } else if(vistaHorariaActual === 'visibilidad') {
+      iconoHTML = '👁️';
+      const metros = hourly.visibility?.[idx];
+      valorTexto = Number.isFinite(metros)
+        ? (metros / 1000).toFixed(1).replace('.', ',') + ' km'
+        : '—';
     }
 
     return `<div class="hour-col">
@@ -2477,7 +2555,37 @@ function renderWeather(data, place){
   actualizarVentanaClima(weatherCode, c.temperature_2m, dataTimeISO, sunriseISO, sunsetISO);
   calcularDiferenciaAyer(data.hourly, c.temperature_2m);
 
-  document.getElementById('feels').textContent = convertirTemp(c.apparent_temperature) + '°';
+  const sensacion = Number(c.apparent_temperature);
+  const feels = document.getElementById('feels');
+  const feelsDesc = document.getElementById('feelsDesc');
+  const feelsIcon = document.getElementById('feelsIcon');
+
+  feels.textContent = convertirTemp(sensacion) + '°';
+
+  let sensacionTexto = 'Sensación agradable';
+  let sensacionEmoji = '🌡️';
+
+  if (sensacion < 10) {
+    sensacionTexto = 'Sensación fría';
+    sensacionEmoji = '🥶';
+  } else if (sensacion < 18) {
+    sensacionTexto = 'Sensación fresca';
+    sensacionEmoji = '🧥';
+  } else if (sensacion < 27) {
+    sensacionTexto = 'Sensación agradable';
+    sensacionEmoji = '😊';
+  } else if (sensacion < 32) {
+    sensacionTexto = 'Sensación calurosa';
+    sensacionEmoji = '🌤️';
+  } else {
+    sensacionTexto = 'Sensación muy calurosa';
+    sensacionEmoji = '🥵';
+  }
+
+  if (feelsDesc) feelsDesc.textContent = sensacionTexto;
+  if (feelsIcon) feelsIcon.textContent = sensacionEmoji;
+
+  actualizarVisibilidadActual(data);
   document.getElementById('humidity').textContent = Math.round(c.relative_humidity_2m) + '%';
   document.getElementById('wind').textContent = Math.round(c.wind_speed_10m) + ' km/h ' + degToCompass(c.wind_direction_10m);
   document.getElementById('pressure').textContent = Math.round(c.surface_pressure) + ' hPa';
@@ -2859,8 +2967,8 @@ if ('serviceWorker' in navigator) {
   <script src="baco-walker.js" defer></script>
   <script src="brujula-aire.js" defer></script>
   <script src="animaciones-globales.js" defer></script>
-  <script src="clima-entorno.js" defer></script>
-  <script id="goatcounter-visitas">
+  <script src="clima-entorno.js" defer></script> 
+<script id="goatcounter-visitas">
 (() => {
   const elemento = document.getElementById("visitas");
   if (!elemento) return;

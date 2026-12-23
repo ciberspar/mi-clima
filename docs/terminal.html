@@ -1,0 +1,35 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Clima G Terminal</title>
+</head>
+<body>
+<pre id="salida">Consultando Clima G...</pre>
+
+<script>
+(async () => {
+  const salida = document.getElementById("salida");
+
+  try {
+    const url = "https://climag.duckdns.org/";
+    const respuesta = await fetch(url);
+    const html = await respuesta.text();
+
+    const documento = new DOMParser().parseFromString(html, "text/html");
+
+    salida.textContent =
+      "CLIMA G — TERMINAL\n" +
+      "==============================\n\n" +
+      "Clima G web está disponible.\n" +
+      "Esta página necesita conectarse a los datos meteorológicos\n" +
+      "y a la función original del resumen.";
+  } catch (error) {
+    salida.textContent = "Error consultando Clima G: " + error;
+  }
+})();
+</script>
+</body>
+</html>
+
