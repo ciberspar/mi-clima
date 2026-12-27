@@ -1,60 +1,131 @@
 /**
  * microcontroladores.js
- * Puente independiente entre Clima G y microcontroladores (Arduino UNO, Pi Pico, ESP32)
- * Compatible con Firefox, Chrome, Brave y Edge mediante WebSocket local (ws://localhost:8765)
+ * Módulo de integración de hardware para Clima G (ciberspar/mi-clima).
+ * Conecta la aplicación web con Arduino UNO/Nano/Mega, Raspberry Pi Pico y ESP32
+ * mediante puente WebSocket local (ws://localhost:8765) compatible con Firefox y Linux.
  */
 
 let socketMicro = null;
 let microConectado = false;
-let observadorClima = null;
+let observadorClimaMicro = null;
 
-// Extrae temperatura, color de alerta y decreto de Baco directamente del DOM de Clima G
-function obtenerDatosDesdeClimaG() {
+// Conecta o desconecta el puente WebSocket
+function probarConexionMicrocontrolador() {
+  if (microConectado && socketMicro) {
+    socketMicro.close();
+    return;
+  }
+
+  actualizarTextoMenuMicro("⏳ Conectando placa...");
+  socketMicro = new WebSocket("ws://localhost:8765");
+
+  socketMicro.onopen = () => {
+    microConectado = true;
+    actualizarTextoMenuMicro("🔌 Microcontrolador conectado");
+    console.log("[Clima G Micro] Puente WebSocket conectado.");
+
+    enviarEstadoClimaAMicro();
+    iniciarObservadorMicro();
+  };
+
+  socketMicro.onmessage = (evento) => {
+    console.log("[Clima G Micro] Placa:", evento.data);
+    if (evento.data.startsWith("Conectado a ")) {
+      actualizarTextoMenuMicro(`🔌 ${evento.data}`);
+    }
+  };
+
+  socketMicro.onclose = () => {
+    microConectado = false;
+    detenerObservadorMicro();
+    actualizarTextoMenuMicro("🔌 Conectar Microcontrolador");
+    console.log("[Clima G Micro] Desconectado.");
+  };
+
+  socketMicro.onerror = () => {
+    microConectado = false;
+    actualizarTextoMenuMicro("🔌 Conectar Microcontrolador");
+    alert(
+      "No se detectó el puente Python activo en tu PC.\n\n" +
+      "Abrí una terminal y ejecutá:\n" +
+      "python3 puente_climag.py"
+    );
+  };
+}
+
+// Extrae Temperatura, Humedad, Alerta, Fenómeno Climático y Decreto de Baco desde Clima G
+function leerTelemetriaCompletaClimaG() {
   let temperatura = null;
+  let humedad = 0;
   let alerta = "VERDE";
-  let decretoBaco = "Baco observa el horizonte en silencio.";
+  let fenomeno = "NORMAL";
+  let decretoBaco = "Baco vigila el clima en silencio.";
 
-  // 1. Buscar la temperatura actual (ej: "28 °C" o "28°C")
-  const elementos = document.querySelectorAll("h1, h2, h3, div, span, p");
-  for (const el of elementos) {
-    const texto = el.textContent.trim();
-    const matchTemp = texto.match(/^(-?\d+(?:[.,]\d+)?)\s*°C$/i);
-    if (matchTemp && el.children.length === 0) {
-      temperatura = parseFloat(matchTemp[1].replace(",", "."));
-      break;
+  const nodos = document.querySelectorAll("h1, h2, h3, div, span, p");
+  const textoCompletoPagina = document.body.innerText;
+
+  // 1. Temperatura actual (ej: "28 °C")
+  for (const el of nodos) {
+    if (el.children.length === 0) {
+      const txt = el.textContent.trim();
+      const match = txt.match(/^(-?\d+(?:[.,]\d+)?)\s*°C$/i);
+      if (match) {
+        temperatura = parseFloat(match[1].replace(",", "."));
+        break;
+      }
     }
   }
 
-  // 2. Buscar el estado de Alerta Meteorológica
-  for (const el of elementos) {
-    const texto = el.textContent.trim();
+  // 2. Humedad (busca el valor porcentual junto a Humedad)
+  const matchHum = textoCompletoPagina.match(/Humedad[\s\S]{0,25}?(\d{1,3})\s*%/i);
+  if (matchHum) {
+    humedad = parseInt(matchHum[1], 10);
+  }
+
+  // 3. Alerta Meteorológica oficial
+  for (const el of nodos) {
     if (el.children.length === 0) {
-      if (texto.includes("🔴") || /Alerta\s*Roja/i.test(texto)) {
+      const txt = el.textContent.trim();
+      if (txt.includes("🔴") || /Alerta\s*Roja/i.test(txt)) {
         alerta = "ROJO";
         break;
-      } else if (texto.includes("🟠") || /Alerta\s*Naranja/i.test(texto)) {
+      } else if (txt.includes("🟠") || /Alerta\s*Naranja/i.test(txt)) {
         alerta = "NARANJA";
         break;
-      } else if (texto.includes("🟡") || /Alerta\s*Amarilla/i.test(texto)) {
+      } else if (txt.includes("🟡") || /Alerta\s*Amarilla/i.test(txt)) {
         alerta = "AMARILLO";
         break;
-      } else if (texto.includes("🟢") || /Verde:\s*No te preocupes/i.test(texto)) {
+      } else if (txt.includes("🟢") || /Verde:\s*No te preocupes/i.test(txt)) {
         alerta = "VERDE";
         break;
       }
     }
   }
 
-  // 3. Buscar el Decreto Imperial de Baco
-  for (const el of elementos) {
+  // 4. Detección automática de Fenómenos Climáticos en el estado/resumen actual
+  const bloqueSuperior = textoCompletoPagina.slice(0, 1200).toLowerCase();
+  if (/tormenta|eléctrica|rayos|granizo/i.test(bloqueSuperior)) {
+    fenomeno = "TORMENTA";
+  } else if (/lluvia|llovizna|precipitación|chubasco/i.test(bloqueSuperior)) {
+    fenomeno = "LLUVIA";
+  } else if (/viento fuerte|ráfagas|ventoso/i.test(bloqueSuperior)) {
+    fenomeno = "VIENTO";
+  } else if (temperatura !== null && temperatura >= 34) {
+    fenomeno = "CALOR_EXTREMO";
+  } else if (temperatura !== null && temperatura <= 4) {
+    fenomeno = "HELADA";
+  }
+
+  // 5. Decreto Imperial de Baco (se enviará solo si el puente detecta ESP32)
+  for (const el of nodos) {
     if (el.textContent.includes("Decreto Imperial de Baco")) {
-      const contenedor = el.parentElement;
-      if (contenedor) {
-        const parrafos = contenedor.querySelectorAll("p, div, span");
-        for (const p of parrafos) {
-          const t = p.textContent.trim();
-          if (t && !t.includes("Decreto Imperial de Baco") && t.length > 5 && p.children.length === 0) {
-            decretoBaco = t;
+      const caja = el.parentElement;
+      if (caja) {
+        const textos = caja.querySelectorAll("p, div, span");
+        for (const t of textos) {
+          const val = t.textContent.trim();
+          if (val && !val.includes("Decreto Imperial de Baco") && val.length > 5 && t.children.length === 0) {
+            decretoBaco = val;
             break;
           }
         }
@@ -63,110 +134,55 @@ function obtenerDatosDesdeClimaG() {
     }
   }
 
-  return { temperatura, alerta, decretoBaco };
+  return { temperatura, humedad, alerta, fenomeno, decretoBaco };
 }
 
-// Conecta o desconecta el puente WebSocket
-function toggleMicrocontrolador() {
-  if (microConectado && socketMicro) {
-    socketMicro.close();
-    return;
-  }
-
-  socketMicro = new WebSocket("ws://localhost:8765");
-
-  socketMicro.onopen = () => {
-    microConectado = true;
-    actualizarEstadoBotonMicro("🔌 Micro conectado", true);
-    console.log("[Clima G Micro] Conectado al puente local en ws://localhost:8765");
-
-    // Enviar lectura inicial apenas conecta
-    sincronizarClimaConMicro();
-
-    // Vigilar cambios en la página para enviar datos nuevos automáticamente
-    iniciarObservadorClima();
-  };
-
-  socketMicro.onmessage = (evento) => {
-    console.log("[Clima G Micro] Placa:", evento.data);
-    if (evento.data.startsWith("Conectado a ")) {
-      actualizarEstadoBotonMicro(`🔌 ${evento.data}`, true);
-    }
-  };
-
-  socketMicro.onclose = () => {
-    microConectado = false;
-    detenerObservadorClima();
-    actualizarEstadoBotonMicro("🔌 Conectar Microcontrolador", false);
-    console.log("[Clima G Micro] Desconectado.");
-  };
-
-  socketMicro.onerror = () => {
-    microConectado = false;
-    actualizarEstadoBotonMicro("🔌 Conectar Microcontrolador", false);
-    alert(
-      "No se detectó el puente Python activo en tu computadora.\n\n" +
-      "Abre una terminal y ejecuta:\npython3 puente_climag.py"
-    );
-  };
-}
-
-// Lee los datos actuales de la web y los envía al puente Python
-function sincronizarClimaConMicro() {
+function enviarEstadoClimaAMicro() {
   if (!microConectado || !socketMicro || socketMicro.readyState !== WebSocket.OPEN) return;
 
-  const { temperatura, alerta, decretoBaco } = obtenerDatosDesdeClimaG();
-
-  // No enviar si todavía dice "-- °C"
+  const { temperatura, humedad, alerta, fenomeno, decretoBaco } = leerTelemetriaCompletaClimaG();
   if (temperatura === null || isNaN(temperatura)) return;
 
-  const paquete = {
+  const payload = {
     temp: Math.round(temperatura),
+    hum: humedad,
     alerta: alerta,
+    fenomeno: fenomeno,
     decreto: decretoBaco
   };
 
-  socketMicro.send(JSON.stringify(paquete));
+  socketMicro.send(JSON.stringify(payload));
 }
 
-// Observa cambios en el DOM (cuando actualiza el clima o cambia la personalidad de Baco)
-function iniciarObservadorClima() {
-  if (observadorClima) return;
-  let timerDebounce = null;
+function iniciarObservadorMicro() {
+  if (observadorClimaMicro) return;
+  let timer = null;
 
-  observadorClima = new MutationObserver(() => {
-    clearTimeout(timerDebounce);
-    timerDebounce = setTimeout(() => {
-      sincronizarClimaConMicro();
-    }, 600);
+  observadorClimaMicro = new MutationObserver(() => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      enviarEstadoClimaAMicro();
+    }, 500);
   });
 
-  observadorClima.observe(document.body, {
+  observadorClimaMicro.observe(document.body, {
     childList: true,
     subtree: true,
     characterData: true
   });
 }
 
-function detenerObservadorClima() {
-  if (observadorClima) {
-    observadorClima.disconnect();
-    observadorClima = null;
+function detenerObservadorMicro() {
+  if (observadorClimaMicro) {
+    observadorClimaMicro.disconnect();
+    observadorClimaMicro = null;
   }
 }
 
-function actualizarEstadoBotonMicro(texto, activo) {
-  const btn = document.getElementById("btn-microcontrolador");
-  if (btn) {
-    btn.textContent = texto;
-    btn.style.fontWeight = activo ? "bold" : "normal";
+function actualizarTextoMenuMicro(nuevoTexto) {
+  const item = document.getElementById("menu-microcontrolador");
+  if (item) {
+    const span = item.querySelector("span");
+    if (span) span.textContent = nuevoTexto;
   }
 }
-
-// Inicialización automática al cargar Clima G
-document.addEventListener("DOMContentLoaded", () => {
-  let btn = document.getElementById("btn-microcontrolador");
-  if (btn) {
-    btn.addEventListener("click", toggleMicrocontrolador);
-  }
-});
