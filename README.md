@@ -535,6 +535,11 @@ El sitio utiliza la carpeta `docs/` como directorio de publicación.
 
 ---
 
+### Clima G en microcontroladores (beta prelanzamiento)
+
+desde que mi mama me compro un arduino uno pense e hise esto para fijarse e intentar usarlo esta en mi wiki
+https://github.com/ciberspar/mi-clima/wiki/Clima-G-en-microcontroladores
+
 ## 📊 12. Estadísticas de visitas con GoatCounter
 
 Clima G utiliza GoatCounter para registrar las visitas del sitio.
