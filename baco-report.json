@@ -1,26 +1,26 @@
 {
-  "actualizado": "2026-12-28T18:19:04.029316+00:00",
+  "actualizado": "2026-12-29T16:04:58.515983+00:00",
   "fuente": "Open-Meteo",
   "sectores": {
     "Cordoba": {
-      "temperatura": 29.7,
-      "sensacion_termica": 30.5,
-      "humedad": 44,
-      "precipitacion": 0.0,
-      "lluvia": 0.0,
-      "codigo_tiempo": 2,
-      "viento": 16.0,
-      "rafagas": 40.7
-    },
-    "Villa Carlos Paz": {
-      "temperatura": 28.3,
-      "sensacion_termica": 29.1,
-      "humedad": 44,
+      "temperatura": 31.2,
+      "sensacion_termica": 37.5,
+      "humedad": 50,
       "precipitacion": 0.0,
       "lluvia": 0.0,
       "codigo_tiempo": 1,
-      "viento": 17.8,
-      "rafagas": 40.7
+      "viento": 2.8,
+      "rafagas": 15.8
+    },
+    "Villa Carlos Paz": {
+      "temperatura": 30.1,
+      "sensacion_termica": 35.2,
+      "humedad": 47,
+      "precipitacion": 0.0,
+      "lluvia": 0.0,
+      "codigo_tiempo": 0,
+      "viento": 5.9,
+      "rafagas": 19.1
     }
   }
 }
