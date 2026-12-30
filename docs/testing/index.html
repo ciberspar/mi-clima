@@ -1204,6 +1204,20 @@ const WEATHER_CODES = {
   95:['Tormenta','⛈️'], 96:['Granizo','🧊'], 99:['Granizo','🧊']
 };
 
+// Devuelve el icono meteorológico correcto según el indicador is_day de Open-Meteo.
+// Solo cambia los iconos de cielo despejado/parcialmente nublado; lluvia, niebla,
+// nieve, tormenta y granizo conservan siempre su icono meteorológico.
+function obtenerEmojiClima(code, isDay) {
+  const codigo = Number(code);
+  const emojiBase = (WEATHER_CODES[codigo] || ['—', '🌡️'])[1];
+
+  if (Number(isDay) !== 0) return emojiBase;
+
+  if (codigo === 0 || codigo === 1) return '🌙';
+  if (codigo === 2) return '🌙☁️';
+  return emojiBase;
+}
+
 let datosClimaGlobal = null;
 let vistaHorariaActual = 'temp';
 let unidadActual = 'C';
@@ -2409,8 +2423,8 @@ function renderHourly(hourly, currentDataTimeISO){
     let iconoHTML = ''; let valorTexto = '';
 
     if(vistaHorariaActual === 'temp') {
-      const [desc, emoji] = WEATHER_CODES[code] || ['—','🌡️'];
-      iconoHTML = emoji; valorTexto = convertirTemp(hourly.temperature_2m[idx]) + '°';
+      iconoHTML = obtenerEmojiClima(code, hourly.is_day?.[idx]);
+      valorTexto = convertirTemp(hourly.temperature_2m[idx]) + '°';
     } else if(vistaHorariaActual === 'lluvia') {
       iconoHTML = hourly.precipitation_probability[idx] >= 30 ? '🌧️' : '';
       valorTexto = hourly.precipitation_probability[idx] + '%';
@@ -2528,11 +2542,12 @@ function renderWeather(data, place){
     weatherCode = 2;
   }
 
-  const [desc, emoji] = WEATHER_CODES[weatherCode] || ['—','🌡️'];
+  const [desc] = WEATHER_CODES[weatherCode] || ['—','🌡️'];
+  const emojiActual = obtenerEmojiClima(weatherCode, c.is_day);
   actualizarResumenClimaG(data, place, weatherCode);
 
   document.getElementById('place').textContent = place;
-  document.getElementById('emoji').textContent = emoji;
+  document.getElementById('emoji').textContent = emojiActual;
   document.getElementById('temp').textContent = convertirTemp(c.temperature_2m);
   document.getElementById('desc').textContent = desc;
 
@@ -2870,7 +2885,7 @@ function renderWeek(d, todayIdx = 0, hourly = null) {
       horasHTML = horasDelDia.map(hIdx => {
         const horaStr = hourly.time[hIdx].slice(11, 16);
         const codeH = hourly.weather_code[hIdx];
-        const [descH, emojiH] = WEATHER_CODES[codeH] || ['—', '🌡️'];
+        const emojiH = obtenerEmojiClima(codeH, hourly.is_day?.[hIdx]);
         const tempH = convertirTemp(hourly.temperature_2m[hIdx]);
 
         return `
